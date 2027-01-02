@@ -1,0 +1,44 @@
+.acoustid-contribution {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 12px;
+}
+.acoustid-contribution p {
+  margin: 0;
+}
+.acoustid-contribution-tracks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--border);
+}
+.acoustid-contribution-tracks > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 8px;
+}
+.acoustid-contribution-tracks > li + li {
+  border-block-start: 1px solid var(--border);
+}
+.acoustid-contribution-tracks > li > p {
+  grid-column: 1 / -1;
+}
+.acoustid-contribution-tracks strong,
+.acoustid-contribution-tracks small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .acoustid-contribution-tracks > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.acoustid-contribution [role="status"] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}

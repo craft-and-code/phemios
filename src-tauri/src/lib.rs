@@ -283,6 +283,7 @@ pub fn run() -> Result<(), tauri::Error> {
             recognition::recognition_cancel,
             commands::runtime_info,
             dvd::dvd,
+            dvd::dvd_controls,
             #[cfg(target_os = "macos")]
             qobuz::qobuz_status,
             #[cfg(target_os = "macos")]

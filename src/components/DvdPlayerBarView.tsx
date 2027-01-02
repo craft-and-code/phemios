@@ -1,6 +1,6 @@
 import { PlayerAudioSettings } from "./PlayerAudioSettings";
 import type { JSX } from "solid-js";
-import type { DvdMedia } from "../dvd/model";
+import { isBluray, type DvdMedia } from "../dvd/model";
 import "./DvdContent.css";
 import { MediaSeekTimeline } from "./MediaSeekTimeline";
 import { PlayerTransport } from "./PlayerTransport";
@@ -24,17 +24,22 @@ export function DvdPlayerBarView(props: {
   onVolume: (volume: number) => unknown;
 }) {
   const media = () => props.media;
+  const bluray = () => isBluray(props.media);
   const playing = () => props.media?.status === "playing";
   return (
-    <footer class="player-bar" aria-label={t("Lecture DVD")}>
+    <footer class="player-bar" aria-label={bluray() ? t("Lecture Blu-ray") : t("Lecture DVD")}>
       <div class="now-playing">
-        <a class="idle-cover" href="#/cd" aria-label={t("Ouvrir le DVD")}>
+        <a
+          class="idle-cover"
+          href="#/cd"
+          aria-label={bluray() ? t("Ouvrir le Blu-ray") : t("Ouvrir le DVD")}
+        >
           <Icon name="video" />
         </a>
         <span>
           <strong>{media()?.name}</strong>
           <small>
-            {t("DVD vidéo")} · {playing() ? t("Lecture") : t("En pause")}
+            {bluray() ? "Blu-ray" : t("DVD vidéo")} · {playing() ? t("Lecture") : t("En pause")}
           </small>
         </span>
       </div>
@@ -46,14 +51,20 @@ export function DvdPlayerBarView(props: {
               class="play-button"
               disabled={props.busy}
               state={playing() ? "pause" : "play"}
-              label={playing() ? t("Mettre en pause") : t("Reprendre le DVD")}
+              label={
+                playing()
+                  ? t("Mettre en pause")
+                  : bluray()
+                    ? t("Reprendre le Blu-ray")
+                    : t("Reprendre le DVD")
+              }
               onClick={() => void (playing() ? props.onPause() : props.onResume())}
             />
             <button
               type="button"
               class="icon-button transport-stop"
               disabled={props.busy}
-              aria-label={t("Arrêter le DVD")}
+              aria-label={bluray() ? t("Arrêter le Blu-ray") : t("Arrêter le DVD")}
               onClick={() => void props.onStop()}
             >
               <Icon name="stop" />
@@ -63,7 +74,7 @@ export function DvdPlayerBarView(props: {
         timeline={
           <MediaSeekTimeline
             media={props.source}
-            label={t("Position dans le DVD")}
+            label={bluray() ? t("Position dans le Blu-ray") : t("Position dans le DVD")}
             position={(media()?.positionMs ?? 0) / 1000}
             duration={(media()?.durationMs ?? 0) / 1000}
             step={1}
@@ -88,7 +99,7 @@ export function DvdPlayerBarView(props: {
           min="0"
           max="1"
           step="0.01"
-          aria-label={t("Volume du DVD")}
+          aria-label={bluray() ? t("Volume du Blu-ray") : t("Volume du DVD")}
           value={props.volume}
           onInput={(e) => void props.onVolume(Number(e.currentTarget.value))}
         />

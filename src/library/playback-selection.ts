@@ -1,3 +1,4 @@
+import { missingAlbumArtist } from "./album-credit";
 import { parseAlbum } from "./server";
 import { referenceSource } from "./sources";
 import { parseRetainedStation } from "../radio/favourites";
@@ -89,7 +90,7 @@ export function playbackSelection(
         typeof projected?.artist_name === "string"
           ? projected.artist_name
           : undefined) ??
-        (album ? t("Artistes divers") : t("Piste sans album")),
+        (album ? missingAlbumArtist(album) : t("Piste sans album")),
       number: Number(r.number),
       albumTotal: Number(r.album_total),
     };

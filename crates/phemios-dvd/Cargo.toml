@@ -4,7 +4,11 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+[features]
+# Host only: read Blu-ray folders with Aède. The reader process receives the result.
+bluray = ["dep:aede-audio", "aede-audio/decode"]
 [dependencies]
+aede-audio = { workspace = true, optional = true }
 serde_json = {version="1",features=["float_roundtrip"]}
 libloading = "=0.7.4"
 serde = { version = "1", features = ["derive"] }
@@ -12,3 +16,7 @@ url = "=2.5.9"
 
 [dev-dependencies]
 aede-audio = {workspace=true, features=["profiles-json"]}
+
+[[example]]
+name = "bluray_check"
+required-features = ["bluray"]

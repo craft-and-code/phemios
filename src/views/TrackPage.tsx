@@ -1,3 +1,4 @@
+import { missingAlbumArtist } from "../library/album-credit";
 import { AlbumFormatBadges } from "../components/AlbumFormatBadges";
 import { TrackAuthenticityBadges } from "../components/TrackAuthenticityBadges";
 import { shortcutTargetIsEditing } from "../navigation/shortcut-target";
@@ -131,7 +132,7 @@ export function TrackPage(props: {
                           library.player.start(
                             siblings() ?? [],
                             a(),
-                            albumArtist()?.name ?? t("Artistes divers"),
+                            albumArtist()?.name ?? missingAlbumArtist(a()),
                             (siblings() ?? []).findIndex(
                               (track) => track.reference === props.reference,
                             ),

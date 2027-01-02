@@ -39,6 +39,11 @@ pub(crate) fn interface_language(
     Ok(())
 }
 
+/// Whether French is selected, for a window owned by another process.
+pub(crate) fn french() -> bool {
+    DIALOGS.0.load(Ordering::Relaxed)
+}
+
 /// Pick a system dialog or window text in the selected language.
 pub(crate) fn text(french: &'static str, english: &'static str) -> &'static str {
     DIALOGS.text(french, english)

@@ -81,6 +81,15 @@
 .doctor-issues > li {
   box-shadow: -2px 0 var(--doctor-severity-color);
 }
+.doctor-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--space-3, 12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
 .doctor-severity {
   color: var(--muted);
   font-size: 0.85rem;

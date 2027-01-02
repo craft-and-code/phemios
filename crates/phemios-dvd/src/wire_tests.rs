@@ -158,3 +158,37 @@ fn binary_pcm_refuses_an_oversize_count_and_truncated_header_or_samples() {
     bytes[29..31].copy_from_slice(&513u16.to_le_bytes());
     assert!(read_output(&mut std::io::Cursor::new(bytes)).is_err());
 }
+
+#[test]
+fn window_requests_and_presentation_cross_the_pipe_without_extra_fields() {
+    use crate::controls::{Presentation, Request};
+    let mut bytes = Vec::new();
+    let request = Request::Seek { position_ms: 42 };
+    write_output(
+        &mut bytes,
+        &Output::Request {
+            request: request.clone(),
+        },
+    )
+    .unwrap();
+    let Some(Output::Request { request: read }) = read_output(&mut bytes.as_slice()).unwrap()
+    else {
+        panic!("expected a request");
+    };
+    assert_eq!(read, request);
+    let presentation = Presentation {
+        french: true,
+        volume: 0.4,
+    };
+    let mut bytes = Vec::new();
+    write(&mut bytes, &Input::Present { presentation }).unwrap();
+    let Some(Input::Present { presentation: read }) =
+        super::read::<Input>(&mut bytes.as_slice()).unwrap()
+    else {
+        panic!("expected a presentation");
+    };
+    assert_eq!(read, presentation);
+    let injected = br#"{"type":"request","request":{"kind":"seek","position_ms":1,"path":"/etc"}}
+"#;
+    assert!(read_output(&mut injected.as_slice()).is_err());
+}

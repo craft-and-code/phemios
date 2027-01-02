@@ -34,6 +34,10 @@ Dans **Paramètres → Sources externes**, enregistrez votre **Clé utilisateur 
 
 Quand vous demandez une identification, AcoustID reçoit les deux clés, l’empreinte et la durée. Le fichier audio reste sur votre machine.
 
+## Contributions AcoustID
+
+Vous pouvez donner des empreintes à la base publique AcoustID, pour aider d’autres personnes à identifier des éditions rares. Cette option est désactivée par défaut. Après l’activation de **Me proposer des pistes à envoyer à AcoustID** par un administrateur, Phémios liste les pistes qui ont une empreinte à jour et un enregistrement MusicBrainz confirmé. Rien n’est envoyé avant que vous ayez relu la liste, écarté ce que vous voulez et confirmé. Une contribution contient l’empreinte, la durée et l’identifiant MusicBrainz ; elle devient publique et est rattachée à votre compte AcoustID. Les noms de fichiers, les tags, les notes et l’historique d’écoute ne sont jamais envoyés. Une bibliothèque sur un serveur distant utilise les clés de ce serveur. Le service public est gratuit pour un usage non commercial.
+
 ## Pistes exclues des albums
 
 L’onglet **Pistes exclues** retrouve les morceaux décochés dans les albums de la bibliothèque choisie, pour le compte connecté. Recochez une piste pour la réinclure dans la lecture de son album et les ajouts groupés. Les liens permettent d’ouvrir la piste ou l’album ; les résultats sont paginés par 50. **Actualiser** recharge les exclusions du compte.

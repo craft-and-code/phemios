@@ -19,6 +19,8 @@ export interface CoverageAlbum extends CoverageCounts {
   reference: string;
   title: string;
   artist: string | null;
+  /** Absent in older engines, where a missing artist stays unexplained. */
+  compilation?: boolean;
   tracks: number;
   spectra: number;
   integrity?: IntegrityCounts;
@@ -111,6 +113,7 @@ export function parseCoverage(
       reference: item.reference,
       title: item.title,
       artist: item.artist,
+      ...(typeof item.compilation === "boolean" ? { compilation: item.compilation } : {}),
       tracks,
       spectra,
       ...counts(item, tracks),

@@ -677,3 +677,166 @@ it("a late source list cannot enter the successor account", async () => {
     f.dispose();
   }
 });
+
+function windowInput() {
+  const calls: DvdAction[] = [];
+  let hold: Promise<void> | undefined;
+  let status = "playing";
+  const f = fixture(async (action) => {
+    calls.push(action);
+    if (action.kind === "select") return { token, name: media.name };
+    if (action.kind === "control") {
+      await hold;
+      if (action.command.kind === "pause") status = "paused";
+    } else if (action.kind === "start") status = "playing";
+    else return null;
+    return { token, media: { ...media, status } };
+  });
+  const commands = () =>
+    calls.flatMap<unknown>((action) =>
+      action.kind === "control" ? [action.command] : action.kind === "start" ? ["start"] : [],
+    );
+  return { ...f, calls, commands, wait: (value?: Promise<void>) => (hold = value) };
+}
+
+it("performs video window input through the same admitted transport", async () => {
+  const f = windowInput();
+  try {
+    await f.dvd.open("folder");
+    f.calls.length = 0;
+    await f.dvd.perform({ token, request: { kind: "play" } });
+    expect(f.commands()).toEqual([]);
+    await f.dvd.perform({ token, request: { kind: "pause" } });
+    await f.dvd.perform({ token, request: { kind: "chapter", index: 2 } });
+    await f.dvd.perform({ token, request: { kind: "navigate", direction: 3 } });
+    await f.dvd.perform({ token, request: { kind: "play" } });
+    expect(f.commands()).toEqual([
+      { kind: "pause" },
+      { kind: "chapter", index: 2 },
+      { kind: "navigate", direction: 3 },
+      "start",
+    ]);
+    await f.dvd.perform({ token, request: { kind: "volume", value: 0.25 } });
+    expect(f.calls.at(-1)).toEqual({ kind: "volume", token, value: 0.25 });
+  } finally {
+    f.dispose();
+  }
+});
+
+it("ignores input from a replaced disc, a refused account and malformed messages", async () => {
+  const f = windowInput();
+  try {
+    await f.dvd.open("folder");
+    f.calls.length = 0;
+    for (const input of [
+      { token: "f".repeat(32), request: { kind: "pause" } },
+      { token, request: { kind: "stop" } },
+      { token, request: { kind: "seek", position_ms: -1 } },
+      { token, request: { kind: "volume", value: Number.NaN } },
+      { token },
+      null,
+    ])
+      await f.dvd.perform(input);
+    expect(f.calls).toEqual([]);
+    expect(f.dvd.error()).toBe("");
+    f.setAllowed(false);
+    f.calls.length = 0;
+    await f.dvd.perform({ token, request: { kind: "pause" } });
+    expect(f.commands()).toEqual([]);
+  } finally {
+    f.dispose();
+  }
+});
+
+it("keeps only the newest position while an earlier command is running", async () => {
+  const f = windowInput();
+  try {
+    await f.dvd.open("folder");
+    await f.dvd.pause();
+    f.calls.length = 0;
+    let release!: () => void;
+    f.wait(new Promise((done) => (release = done)));
+    const first = f.dvd.perform({ token, request: { kind: "seek", position_ms: 10_000 } });
+    await f.dvd.perform({ token, request: { kind: "seek", position_ms: 20_000 } });
+    await f.dvd.perform({ token, request: { kind: "seek", position_ms: 30_000 } });
+    release();
+    await first;
+    await vi.waitFor(() =>
+      expect(f.commands()).toEqual([
+        { kind: "seek", position_ms: 10_000 },
+        { kind: "seek", position_ms: 30_000 },
+      ]),
+    );
+  } finally {
+    f.dispose();
+  }
+});
+
+const folder = "00000000000000000000000000000004";
+const bluray = {
+  ...media,
+  status: "idle",
+  title: 0,
+  programmes: [120000, 60000],
+  unreadable: 0,
+  audios: [{ id: 4352, label: "LPCM", language: "eng", multichannel: false }],
+};
+function discs(calls: DvdAction[]) {
+  let state = bluray;
+  return fixture(async (action) => {
+    calls.push(action);
+    if (action.kind === "sources")
+      return [
+        { id: "0".repeat(31) + "2", name: "Film.iso", kind: "iso", drive: null, ready: true },
+        { id: folder, name: "Concert", kind: "bluray", drive: null, ready: true },
+      ];
+    if (action.kind === "select") return { token, sourceId: folder };
+    if (action.kind === "start") state = { ...state, status: "playing" };
+    if (action.kind === "control" && action.command.kind === "title")
+      state = { ...state, title: action.command.index };
+    return action.kind === "stop" ? null : { token, media: state };
+  });
+}
+it("keeps DVD and Blu-ray sources apart and stops the disc when the view changes", async () => {
+  const calls: DvdAction[] = [];
+  const f = discs(calls);
+  try {
+    await f.dvd.refreshSources();
+    expect(f.dvd.sources().map((row) => row.name)).toEqual(["Film.iso"]);
+    await f.dvd.open("bluray");
+    expect(f.dvd.mode()).toBe("bluray");
+    expect(f.dvd.playing()).toBe(true);
+    await vi.waitFor(() => expect(f.dvd.sources().map((row) => row.name)).toEqual(["Concert"]));
+    expect(f.dvd.sourceId()).toBe(folder);
+    await f.dvd.show("dvd");
+    expect(calls).toContainEqual({ kind: "stop", token });
+    expect(f.dvd.selection()).toBeUndefined();
+    expect(f.dvd.sourceId()).toBe("0".repeat(31) + "2");
+    await f.dvd.show("bluray");
+    expect(f.dvd.sourceId()).toBe(folder);
+    f.setOwner({ nativeSession: "2", account: { id: "other" } } as AccountSession);
+    expect(f.dvd.sources()).toEqual([]);
+    expect(f.dvd.sourceId()).toBe("");
+  } finally {
+    f.dispose();
+  }
+});
+it("starts a Blu-ray at the programme chosen before playback", async () => {
+  const calls: DvdAction[] = [];
+  const f = discs(calls);
+  try {
+    await f.dvd.show("bluray");
+    await f.dvd.refreshSources();
+    await f.dvd.choose(folder);
+    expect(f.dvd.selection()?.media.status).toBe("idle");
+    calls.length = 0;
+    await f.dvd.control({ kind: "title", index: 1 });
+    expect(calls.map((call) => call.kind).filter((kind) => kind !== "configure")).toEqual([
+      "start",
+      "control",
+    ]);
+    expect(f.dvd.selection()?.media).toMatchObject({ status: "playing", title: 1 });
+  } finally {
+    f.dispose();
+  }
+});

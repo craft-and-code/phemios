@@ -27,7 +27,33 @@ struct Library {
     pending: Option<(String, String, Source, Option<Volume>)>,
     active: Option<Active>,
 }
+type Requests = tauri::ipc::Channel<Value>;
+/// The main window's listener for input made in the video window.
+static LISTENER: Mutex<Option<Requests>> = Mutex::new(None);
+
+/// Register the one main-window listener. Each message names the disc grant it belongs to.
+#[tauri::command]
+pub(crate) fn dvd_controls(version: u32, channel: Requests) -> Result<(), String> {
+    bridge(version)?;
+    *LISTENER.lock().map_err(|_| "Lecteur DVD indisponible.")? = Some(channel);
+    Ok(())
+}
+
+fn forward(token: &str, request: phemios_dvd::controls::Request) {
+    let listener = LISTENER.lock().ok().and_then(|listener| listener.clone());
+    if let Some(listener) = listener {
+        let _ = listener.send(json!({"token":token,"request":request}));
+    }
+}
+
+fn present(session: &Session, volume: f64) {
+    session.present(phemios_dvd::controls::Presentation {
+        french: crate::language::french(),
+        volume,
+    });
+}
 struct Active {
+    output_volume: f64,
     token: String,
     owner: String,
     session: Session,
@@ -85,6 +111,7 @@ pub(crate) enum Kind {
     Disc,
     Iso,
     Folder,
+    Bluray,
 }
 // Zero is the reader's existing startup admission. Keep it through output reopening so
 // the watchdog cannot pause a resumed decoder against the retired audio lease.
@@ -273,7 +300,7 @@ fn mounted_dvds() -> Result<Vec<(Source, Volume)>, String> {
         .collect())
 }
 fn idle_selection(token: &str, source: &Source) -> Value {
-    json!({"token":token,"media":Snapshot { name:source.name.clone(),status:"idle".into(),subtitle:-1,..Snapshot::default() }})
+    json!({"token":token,"media":Snapshot::unopened(source)})
 }
 fn observed_media(
     snapshot: Snapshot,
@@ -324,7 +351,7 @@ impl Dvd {
             .as_ref()
             .is_some_and(|(t, o, _, _)| t != token || o != owner)
         {
-            return Err("La sélection DVD a changé.".into());
+            return Err("La sélection du disque a changé.".into());
         }
         if let Some(active) = library
             .active
@@ -335,7 +362,7 @@ impl Dvd {
                 active.session.snapshot()?.status.as_str(),
                 "playing" | "connecting"
             ) {
-                return Err("Mettez le DVD en pause avant de l’éjecter.".into());
+                return Err("Mettez le disque en pause avant de l’éjecter.".into());
             }
             if matches!(active.source.kind(), SourceKind::Disc) && active.volume.is_none() {
                 return Err("Éjectez ce lecteur depuis votre système d’exploitation.".into());
@@ -357,7 +384,7 @@ impl Dvd {
             .pending
             .as_ref()
             .filter(|(t, o, _, _)| t == token && o == owner)
-            .ok_or("La sélection DVD a changé.")?;
+            .ok_or("La sélection du disque a changé.")?;
         if matches!(volume.2.kind(), SourceKind::Disc) && volume.3.is_none() {
             return Err("Éjectez ce lecteur depuis votre système d’exploitation.".into());
         }
@@ -464,11 +491,12 @@ pub(crate) async fn dvd(
                         Kind::Iso => app.dialog().file().set_title(crate::language::text("Ouvrir une image ISO de DVD", "Open a DVD ISO image")).add_filter("DVD ISO", &["iso"]).blocking_pick_file(),
                         Kind::Disc => app.dialog().file().set_title(crate::language::text("Sélectionner le DVD monté", "Select the mounted DVD")).blocking_pick_folder(),
                         Kind::Folder => app.dialog().file().set_title(crate::language::text("Ouvrir un dossier VIDEO_TS", "Open a VIDEO_TS folder")).blocking_pick_folder(),
+                        Kind::Bluray => app.dialog().file().set_title(crate::language::text("Ouvrir un dossier Blu-ray (BDMV)", "Open a Blu-ray folder (BDMV)")).blocking_pick_folder(),
                     };
                     let Some(file) = file else { return Ok(Value::Null); };
                     file.into_path().map_err(|_| "Source DVD invalide.")?
                 };
-                let kind = match source_kind { Kind::Disc => SourceKind::Disc, Kind::Iso => SourceKind::Iso, Kind::Folder => SourceKind::Folder };
+                let kind = match source_kind { Kind::Disc => SourceKind::Disc, Kind::Iso => SourceKind::Iso, Kind::Folder => SourceKind::Folder, Kind::Bluray => SourceKind::Bluray };
                 let selected = Source::open(&path, kind)?; current()?;
                 let token=selection_token()?;
                 let volume = if matches!(source_kind, Kind::Disc) {
@@ -489,10 +517,10 @@ pub(crate) async fn dvd(
                 let state = player.snapshot()?;
                 if cd_reading(&state) { return Err("Arrêtez la lecture du disque pour actualiser les lecteurs.".into()); }
                 let mut library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
-                if library.pending.as_ref().is_some_and(|(t,o,_,_)| o != &owner || token.as_ref() != Some(t)) { return Err("La sélection DVD a changé.".into()); }
+                if library.pending.as_ref().is_some_and(|(t,o,_,_)| o != &owner || token.as_ref() != Some(t)) { return Err("La sélection du disque a changé.".into()); }
                 let retained = library.pending.as_ref().map(|(_,_,s,v)| (s.clone(),v.clone())).or_else(|| library.active.as_ref().map(|a| (a.source.clone(),a.volume.clone())));
                 if let Some(active) = library.active.as_mut() {
-                    if active.owner != owner || token.as_ref() != Some(&active.token) { return Err("La sélection DVD a changé.".into()); }
+                    if active.owner != owner || token.as_ref() != Some(&active.token) { return Err("La sélection du disque a changé.".into()); }
                     if matches!(active.session.snapshot()?.status.as_str(), "playing" | "paused" | "connecting") { return Err("Arrêtez la lecture du disque pour actualiser les lecteurs.".into()); }
                     active.session.close()?;
                     player.stop_media(active.revision.load(Ordering::Acquire), &active.scope)?;
@@ -533,14 +561,15 @@ pub(crate) async fn dvd(
             Action::Start { token, device, policy, profile, volume } => {
                 permission()?;
                 if !matches!(policy.as_str(), "dsp" | "without-effects") || device.starts_with('@') || !volume.is_finite() || !(0. ..=1.).contains(&volume) {
-                    return Err("Le DVD nécessite une sortie PCM ; les modes bit-perfect et DoP restent réservés aux sources originales compatibles.".into());
+                    return Err("Les DVD et les Blu-ray nécessitent une sortie PCM ; les modes bit-perfect et DoP restent réservés aux sources originales compatibles.".into());
                 }
                 start_optical(&cd, || {
                 let _route = routing.lock().map_err(|_| "État audio indisponible.")?;
                 current()?;
                 let mut library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
                 if library.active.as_ref().is_some_and(|a| a.token == token && a.owner == owner) {
-                    let active = library.active.as_ref().ok_or("Lecteur DVD indisponible.")?;
+                    let active = library.active.as_mut().ok_or("Lecteur DVD indisponible.")?;
+                    active.output_volume = volume; present(&active.session, volume);
                     let pcm = active.session.pcm.clone(); let owner = active.scope.clone();
                     resume_audio(&active.revision, || {
                         player.halt()?; controller.halt()?;
@@ -551,7 +580,7 @@ pub(crate) async fn dvd(
                     })?;
                     return observed_selection(active, &player);
                 }
-                if !library.pending.as_ref().is_some_and(|(t,o,_,_)| t == &token && o == &owner) { return Err("La sélection DVD a changé.".into()); }
+                if !library.pending.as_ref().is_some_and(|(t,o,_,_)| t == &token && o == &owner) { return Err("La sélection du disque a changé.".into()); }
                 let runtime = runtime(&app)?;
                 let (_, _, selected, eject_volume) = library.pending.take().ok_or("Sélection DVD absente.")?;
                 if let Some(mut previous) = library.active.take() {
@@ -573,7 +602,7 @@ pub(crate) async fn dvd(
                     if !output.error.is_empty() { return Err(output.error); }
                     let snapshot=native.snapshot()?;
                     Ok(output.revision==revision && !(output.suspended && matches!(snapshot["status"].as_str(),Some("playing"|"connecting"))))
-                });
+                }, { let token = token.clone(); move |request| forward(&token, request) });
                 let mut session = match opened { Ok(session) => session, Err(error) => { return Err(error); } };
                 let pcm = session.pcm.clone();
                 let output = (|| {
@@ -584,10 +613,11 @@ pub(crate) async fn dvd(
                     Ok::<_, String>(())
                 })();
                 if let Err(error) = output { let _ = session.close(); let _ = player.stop_media(revision.load(Ordering::Acquire), &scope);  return Err(error); }
+                present(&session, volume);
                 let snapshot = session.snapshot()?;
                 let output = player.media_status(revision.load(Ordering::Acquire), &scope).ok();
                 let value = json!({"token":token,"media":observed_media(snapshot, output)?});
-                library.active = Some(Active { token: token.clone(), owner, session, revision, scope, volume: eject_volume, source });
+                library.active = Some(Active { output_volume: volume, token: token.clone(), owner, session, revision, scope, volume: eject_volume, source });
                 opening.published=true;
                 Ok(value)
                 })
@@ -595,16 +625,18 @@ pub(crate) async fn dvd(
             Action::Configure { token, policy, profile } => {
                 current()?;
                 let library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
-                let active = library.active.as_ref().filter(|a| a.token == token && a.owner == owner).ok_or("La lecture DVD a changé.")?;
+                let active = library.active.as_ref().filter(|a| a.token == token && a.owner == owner).ok_or("La lecture du disque a changé.")?;
                 let revision = active.revision.load(Ordering::Acquire);
                 player.media_profile(revision, &active.scope, &profile, &policy)?;
                 Ok(Value::Null)
             }
             Action::Volume { token, value } => {
                 current()?;
-                let library=dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
-                let active=library.active.as_ref().filter(|a|a.token==token && a.owner==owner).ok_or("La lecture DVD a changé.")?;
+                let mut library=dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
+                let active=library.active.as_mut().filter(|a|a.token==token && a.owner==owner).ok_or("La lecture du disque a changé.")?;
                 player.media_volume(active.revision.load(Ordering::Acquire),&active.scope,value)?;
+                active.output_volume = value;
+                present(&active.session, value);
                 Ok(Value::Null)
             }
             Action::Control { token, command } => {
@@ -612,7 +644,7 @@ pub(crate) async fn dvd(
                 let library = dvd.0.lock().map_err(|_| "Lecteur DVD indisponible.")?;
                 let active=library.active.as_ref().filter(|a|a.token==token && a.owner==owner);
                 if matches!(command,Command::Pause) && active.is_none_or(|a| a.session.closed()) { return Ok(Value::Null); }
-                let active=active.ok_or("La lecture DVD a changé.")?;
+                let active=active.ok_or("La lecture du disque a changé.")?;
                 if matches!(command, Command::Play) { return Err("Utilisez la reprise DVD avec sa sortie audio.".into()); }
                 active.session.command(command.clone())?;
                 if matches!(command, Command::Pause) { player.stop_media(active.revision.load(Ordering::Acquire), &active.scope)?; }
@@ -625,6 +657,8 @@ pub(crate) async fn dvd(
                 if active.is_none() && let Some((t,_,source,_)) = library.pending.as_ref().filter(|(t,o,_,_)| t == &token && o == &owner) {
                     return Ok(idle_selection(t, source));
                 }
+                // The interface language can change while a disc is open.
+                if let Some(active) = active { present(&active.session, active.output_volume); }
                 Ok(active.map(|a| observed_selection(a, &player)).transpose()?.unwrap_or(Value::Null))
             }
             Action::Stop { .. } => Err("Commande DVD invalide.".into()),

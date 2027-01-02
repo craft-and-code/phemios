@@ -119,7 +119,7 @@ impl Worker {
                 || output.sample_bits < source.minimum_output_bits()
             {
                 return Err(
-                    "La sortie ne conserve pas tous les canaux ou la précision du DVD.".into(),
+                    "La sortie ne conserve pas tous les canaux ou la précision du disque.".into(),
                 );
             }
             output

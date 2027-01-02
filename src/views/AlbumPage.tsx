@@ -1,3 +1,5 @@
+import { DiscNamesEditor } from "./DiscNamesEditor";
+import { discLabel, hasProgrammes, isDisc, missingAlbumArtist } from "../library/album-credit";
 import { AlbumPreferredEdition } from "../components/AlbumPreferredEdition";
 import { AlbumDspIndicator } from "../components/AlbumDspIndicator";
 import { AlbumEac } from "./AlbumEac";
@@ -109,6 +111,7 @@ export function AlbumPage(props: {
     start: (release, skipFiles) => library.tasks.start("check", release, true, skipFiles),
     cancel: (id, source) => library.tasks.cancel(id, source),
   });
+  const programmes = () => hasProgrammes(props.album.audioFormats);
   const discs = createMemo(() => discGroups(tracks() ?? []));
   const [discSelection, setSelectedDisc] = createSignal<number | null | undefined>();
   const selectedDisc = () =>
@@ -184,7 +187,9 @@ export function AlbumPage(props: {
           <DetailTitle title={props.album.title} />
           <AlbumIdentityLine
             artist={artist()}
-            variousArtists={props.album.artist === null}
+            missingArtist={
+              props.album.artist === null ? missingAlbumArtist(props.album) : undefined
+            }
             year={props.album.year}
             onYear={props.onYear}
           >
@@ -234,6 +239,7 @@ export function AlbumPage(props: {
               storage={trackRead.current()?.storage}
               discs={discs()}
               disc={selectedDisc()}
+              programmes={programmes()}
               excluded={(reference) => library.annotations[reference]?.album_hidden === true}
             />
           </div>
@@ -279,6 +285,7 @@ export function AlbumPage(props: {
           <AlbumDiscFilter
             discs={discs()}
             value={selectedDisc()}
+            programmes={programmes()}
             onChange={setSelectedDisc}
             disabled={library.player.busy() || !library.player.canStart(props.album.reference)}
             onPlay={(disc) => void playDisc(disc)}
@@ -307,7 +314,7 @@ export function AlbumPage(props: {
           {(disc) => (
             <section class="album-disc">
               <Show when={discs().length > 1}>
-                <h3>{disc.disc === null ? t("Disque non renseigné") : `CD ${disc.disc}`}</h3>
+                <h3>{discLabel(disc.disc, programmes())}</h3>
               </Show>
               <ol class="track-list">
                 <For each={disc.tracks}>
@@ -330,7 +337,7 @@ export function AlbumPage(props: {
                           : void library.player.start(
                               tracks() ?? [],
                               props.album,
-                              artist()?.name ?? t("Artistes divers"),
+                              artist()?.name ?? missingAlbumArtist(props.album),
                               row.index,
                             )
                       }
@@ -399,6 +406,9 @@ export function AlbumPage(props: {
       </section>
       <div class="catalogue-maintenance">
         <AlbumEac reference={props.album.reference} />
+        <Show when={isDisc(props.album.audioFormats)}>
+          <DiscNamesEditor reference={props.album.reference} />
+        </Show>
         <CreditEditor
           reference={props.album.reference}
           onSaved={() => albumRead.refetchAfterWrite()}

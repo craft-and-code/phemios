@@ -1589,3 +1589,24 @@ fn identification_failures_explain_missing_tools_and_credentials_without_echoing
         assert!(!message.contains("fictional-sensitive-provider-detail"));
     }
 }
+
+#[test]
+fn a_contribution_failure_says_what_happened_to_the_tracks() {
+    for (code, expected) in [
+        ("acoustid_user_key_required", "clé utilisateur"),
+        ("acoustid_key_refused", "clé d’application"),
+        ("acoustid_rate_limited", "attendre"),
+        ("acoustid_unavailable", "restent proposées"),
+        ("acoustid_ledger_unavailable", "Rien n’a été envoyé"),
+    ] {
+        let detail = json!({"error":{"code":code,"message":"provider detail"}});
+        let message = errors::request_failure(
+            400,
+            "POST",
+            "/api/admin/v1/library-tools/acoustid",
+            false,
+            Some(&detail),
+        );
+        assert!(message.contains(expected), "{message}");
+    }
+}

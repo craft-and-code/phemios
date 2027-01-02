@@ -1,10 +1,11 @@
 import { For, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
+import { doctorIssueAdvice } from "../library/doctor-advice";
 import {
-  doctorIssueAdvice,
   issueLabels,
   severityLabels,
   type DoctorIssue,
+  type DoctorSubject,
   type Severity,
 } from "../library/doctor";
 import { numberLabel } from "../library/statistics";
@@ -35,6 +36,11 @@ export function DoctorSeverityToolbar(props: {
   );
 }
 
+const pages = { track: "track", release: "album", artist: "artist" } as const;
+const subjectHref = (subject: DoctorSubject) =>
+  `#/${pages[subject.kind]}/${encodeURIComponent(subject.reference)}`;
+
+/** Findings link to what they concern, where the file and its tags can be reached. */
 export function DoctorIssuesList(props: { issues: readonly DoctorIssue[] }) {
   return (
     <ul class="doctor-issues doctor-report-stack">
@@ -49,6 +55,19 @@ export function DoctorIssuesList(props: { issues: readonly DoctorIssue[] }) {
                   : "Diagnostic de la bibliothèque",
               )}
             </h2>
+            <Show when={issue.subjects.length}>
+              <ul class="doctor-subjects">
+                <For each={issue.subjects}>
+                  {(subject) => (
+                    <li>
+                      <a class="metadata-link" href={subjectHref(subject)}>
+                        {subject.name}
+                      </a>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </Show>
             <p>{doctorIssueAdvice(issue)}</p>
             <Show when={issue.file_count}>
               <div class="doctor-affected-files">
@@ -69,7 +88,7 @@ export function DoctorIssuesList(props: { issues: readonly DoctorIssue[] }) {
                 </Show>
               </div>
             </Show>
-            <Show when={doctorIssueAdvice(issue) !== issue.detail && issue.detail}>
+            <Show when={issue.detail}>
               <details class="catalogue-relation doctor-technical-detail">
                 <summary>{t("Détail technique fourni par Aède")}</summary>
                 <p lang="en">{issue.detail}</p>

@@ -171,8 +171,7 @@ export function DoctorPage(props: { report: DoctorReport | undefined }) {
               <p class="muted">
                 {numberLabel(ready().unverified_files)}{" "}
                 {t("fichiers sans vérification enregistrée ·")}{" "}
-                {numberLabel(ready().pending_analyses)}{" "}
-                {t("analyses en attente. Les raisons détaillées sont celles d’Aède.")}{" "}
+                {numberLabel(ready().pending_analyses)} {t("analyses en attente")}
               </p>
               <Show
                 when={ready().total}

@@ -14,6 +14,8 @@ struct Buffer {
     retired: bool,
     awaiting_frames: bool,
     discard: bool,
+    /// The current clip is being replaced: its remaining audio has no listener.
+    replacing: bool,
     ending: Option<u64>,
     drained: Option<u64>,
 }
@@ -86,6 +88,18 @@ impl Pcm {
         self.clear_inner(true);
     }
 
+    /// Drop everything a retiring decoder still delivers, so that stopping it never waits for
+    /// an output that has already moved on. Reopen once the decoder has been joined.
+    pub(crate) fn replacing(&self, replacing: bool) {
+        if replacing {
+            self.clear();
+        }
+        if let Ok(mut s) = self.0.0.lock() {
+            s.replacing = replacing;
+        }
+        self.0.1.notify_all();
+    }
+
     fn flush(&self) -> Result<(), String> {
         let preserve = !self
             .0
@@ -145,7 +159,7 @@ impl Pcm {
     }
     fn drain(&self) -> Result<(), String> {
         let mut s = self.0.0.lock().map_err(|_| "Audio DVD indisponible.")?;
-        if s.discard {
+        if s.discard || s.replacing {
             return Ok(());
         }
         let Some(format) = s.format else {
@@ -153,7 +167,11 @@ impl Pcm {
         };
         s.ending = Some(format.epoch);
         let deadline = Instant::now() + Duration::from_secs(5);
-        while !s.retired && s.ending == Some(format.epoch) && s.drained != Some(format.epoch) {
+        while !s.retired
+            && !s.replacing
+            && s.ending == Some(format.epoch)
+            && s.drained != Some(format.epoch)
+        {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
                 return Err("La fin du flux DVD n’a pas été consommée par la sortie audio.".into());
@@ -219,15 +237,27 @@ impl Pcm {
     }
     fn enqueue(&self, format: Format, frames: &[[f64; 8]], pts: i64) -> Result<(), String> {
         let mut s = self.0.0.lock().map_err(|_| "Audio DVD indisponible.")?;
-        let capacity = (format.sample_rate as usize / 2).max(8192);
+        // libVLC admits audio up to two seconds before it is due, and Blu-ray clips use that.
+        // Past the pipe, frames are already paced and a short buffer keeps controls immediate.
+        let rate = format.sample_rate as usize;
+        let capacity = if s.clock.is_some() {
+            rate * 5 / 2
+        } else {
+            rate / 2
+        }
+        .max(8192);
         if frames.len() > capacity {
             return Err("Bloc DVD trop volumineux.".into());
         }
         let deadline = Instant::now() + Duration::from_millis(400);
-        while !s.retired && s.format == Some(format) && s.frames.len() + frames.len() > capacity {
+        while !s.retired
+            && !s.replacing
+            && s.format == Some(format)
+            && s.frames.len() + frames.len() > capacity
+        {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
-                s.error = "La sortie audio DVD ne consomme plus les données.".into();
+                s.error = "La sortie audio ne consomme plus les données du disque.".into();
                 return Err(s.error.clone());
             }
             s = self
@@ -237,7 +267,7 @@ impl Pcm {
                 .map_err(|_| "Audio DVD indisponible.")?
                 .0;
         }
-        if s.retired || s.format != Some(format) {
+        if s.retired || s.replacing || s.format != Some(format) {
             return Ok(());
         }
         s.discard = false;

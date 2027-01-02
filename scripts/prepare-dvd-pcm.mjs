@@ -144,7 +144,7 @@ export async function prepareInstalledDvdPcm() {
       ? join(installation, "plugins")
       : join(installation, "vlc/plugins");
   const patch = await pcmPatchHash();
-  const stamp = `dvd-pcm64-v3 ${process.platform} ${process.arch} ${installation} ${patch}\n`;
+  const stamp = `dvd-pcm64-v4 ${process.platform} ${process.arch} ${installation} ${patch}\n`;
   try {
     if ((await readFile(join(destination, "runtime.txt"), "utf8")) === stamp) return;
   } catch (e) {

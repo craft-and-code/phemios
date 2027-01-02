@@ -1,5 +1,8 @@
 //! Private anonymous-pipe protocol. No account, bearer token, URL or device output enters the child.
-use crate::{Command, Format, Snapshot};
+use crate::{
+    Command, Disc, Format, Snapshot,
+    controls::{Presentation, Request},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{BufRead, Read, Write},
@@ -12,11 +15,18 @@ pub const LIMIT: usize = 131_072;
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Input {
     /// First and only explicit local-source admission.
-    Open { source: PathBuf, runtime: PathBuf },
+    Open {
+        source: PathBuf,
+        runtime: PathBuf,
+        /// Programmes read by the host, only for a Blu-ray folder.
+        disc: Option<Disc>,
+    },
     /// Finite DVD navigation/transport command, with an acknowledgement identity.
     Control { id: u64, command: Command },
     /// Output consumed the exact decoder epoch and its DSP tail.
     Drained { epoch: u64 },
+    /// Language and volume shown on the picture; neither changes decoding.
+    Present { presentation: Presentation },
     /// Retire this decoder process.
     Close,
 }
@@ -38,6 +48,8 @@ pub enum Output {
     End { generation: u64, epoch: u64 },
     /// Exact control acknowledgement.
     Reply { id: u64, error: Option<String> },
+    /// Listener input from the video window; only Phémios can act on it.
+    Request { request: Request },
     /// Sanitized decoder failure.
     Failure { message: String },
     /// User/source-requested closure, distinct from a broken process.

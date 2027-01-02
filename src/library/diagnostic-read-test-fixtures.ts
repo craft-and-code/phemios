@@ -65,6 +65,8 @@ export function diagnosticDoctor(offset = 0) {
             files: ["music/fixture.flac"],
             file_count: 1,
             files_truncated: false,
+            subjects: [],
+            facts: {},
           },
         ],
   };

@@ -76,6 +76,7 @@ api! {
     new: unsafe extern "C" fn(c_int, *const *const c_char) -> Ptr,
     release: unsafe extern "C" fn(Ptr),
     media_new_location: unsafe extern "C" fn(Ptr, *const c_char) -> Ptr,
+    media_add_option: unsafe extern "C" fn(Ptr, *const c_char),
     media_get_stats: unsafe extern "C" fn(Ptr, *mut Stats) -> bool,
     media_release: unsafe extern "C" fn(Ptr),
     media_player_new: unsafe extern "C" fn(Ptr) -> Ptr,

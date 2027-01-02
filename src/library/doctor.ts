@@ -1,6 +1,12 @@
-import { locale, t } from "../i18n";
+import { t } from "../i18n";
 import { parseDiagnosis, type Page } from "./statistics";
 export type Severity = "error" | "warning" | "info";
+/** A catalogue entry a finding is about; the view links to it. */
+export interface DoctorSubject {
+  kind: "track" | "release" | "artist";
+  reference: string;
+  name: string;
+}
 export interface DoctorIssue {
   type: string;
   label: string;
@@ -9,6 +15,37 @@ export interface DoctorIssue {
   files: string[];
   file_count: number;
   files_truncated: boolean;
+  /** Empty with an engine that does not identify what its findings are about. */
+  subjects: DoctorSubject[];
+  /** Values quoted by the technical detail. Unknown names are ignored. */
+  facts: Readonly<Record<string, string>>;
+}
+const subjectKinds: readonly unknown[] = ["track", "release", "artist"];
+function parseSubjects(value: unknown): DoctorSubject[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 20) throw new Error(t("Diagnostic Doctor invalide."));
+  return value.map((entry: unknown) => {
+    const row = (entry ?? {}) as Record<string, unknown>;
+    if (
+      !subjectKinds.includes(row.kind) ||
+      typeof row.name !== "string" ||
+      typeof row.reference !== "string" ||
+      !row.reference.startsWith(`${String(row.kind)}:`)
+    )
+      throw new Error(t("Diagnostic Doctor invalide."));
+    return { kind: row.kind as DoctorSubject["kind"], reference: row.reference, name: row.name };
+  });
+}
+function parseFacts(value: unknown): Record<string, string> {
+  if (value === undefined) return {};
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.values(value).some((fact) => typeof fact !== "string")
+  )
+    throw new Error(t("Diagnostic Doctor invalide."));
+  return value as Record<string, string>;
 }
 /** Validate diagnostic pages before showing findings; no repair is implied by a diagnosis. */
 export function parseDoctor(value: unknown, offset: number) {
@@ -54,6 +91,8 @@ export function parseDoctor(value: unknown, offset: number) {
       files: row.files as string[],
       file_count,
       files_truncated: row.files_truncated,
+      subjects: parseSubjects(row.subjects),
+      facts: parseFacts(row.facts),
     };
   });
   if (total !== diagnosis.summary.error + diagnosis.summary.warning + diagnosis.summary.info)
@@ -91,57 +130,3 @@ export const issueLabels: Record<string, string> = {
   incomplete_source_credits: "Crédits de source incomplets",
   orphaned_relation_annotation: "Annotation de relation sans correspondance",
 };
-
-const issueAdvice: Record<string, string> = {
-  missing_title:
-    "Aède utilise le nom du fichier comme titre. Renseignez le titre dans ses métadonnées.",
-  missing_artist: "Renseignez l’artiste dans les métadonnées du fichier.",
-  missing_album: "Renseignez l’album dans les métadonnées pour y rattacher cette piste.",
-  missing_date: "Aucune année exploitable dans les métadonnées du fichier.",
-  missing_track_number:
-    "Renseignez le numéro de piste pour rétablir l’ordre de lecture de l’album.",
-  missing_duration:
-    "Aède n’a pas pu déterminer la durée. Vérifiez que le fichier se lit et contrôlez son intégrité.",
-  duplicate_track:
-    "Le titre, l’artiste et la durée sont proches. Comparez les fichiers avant de conclure à un doublon.",
-  same_audio:
-    "Aède a relevé la même empreinte acoustique pour ces fichiers. Vérifiez leur contenu audio avant de conclure à un doublon.",
-  duplicate_album:
-    "Plusieurs copies de cet album ont une qualité comparable. Comparez les éditions avant d’en retirer une.",
-  other_edition:
-    "La bibliothèque contient une autre version de cet album avec un encodage ou une qualité différente.",
-  md5_mismatch:
-    "L’empreinte MD5 de l’audio décodé diffère de celle inscrite dans le fichier. Contrôlez son intégrité.",
-  incomplete_album:
-    "Il manque des pistes ou des disques d’après la numérotation. Vérifiez le coffret et ses métadonnées.",
-  mixed_quality: "Les fichiers de cet album n’ont pas tous les mêmes caractéristiques audio.",
-  missing_cover: "Aède n’a trouvé aucune pochette pour cet album.",
-  suspicious_year: "Vérifiez l’année indiquée dans les métadonnées du fichier.",
-  damaged_audio:
-    "Un contrôle a signalé un fichier endommagé. Vérifiez-le et restaurez une copie saine si nécessaire.",
-  same_artist_maybe:
-    "Deux noms semblent désigner le même artiste. Vérifiez son identité avant de regrouper les noms.",
-  source_disagrees:
-    "Une source externe et les métadonnées locales divergent. Vérifiez la fiche et sa provenance.",
-  sources_disagree:
-    "Des sources externes se contredisent. Consultez leur provenance pour comparer les valeurs.",
-  source_needs_review:
-    "Vérifiez la source dans la fiche avant de retenir les informations proposées.",
-  source_identity_conflict:
-    "L’identité de la source ne concorde pas avec celle de la fiche. Vérifiez la correspondance.",
-  incomplete_source_credits:
-    "La recherche des crédits est incomplète. Ouvrez Couverture des crédits pour repérer les recherches à lancer.",
-  orphaned_relation_annotation:
-    "Aède conserve l’annotation, mais le lien correspondant a disparu. Consultez vos liens annotés dans Relations.",
-};
-
-/** Present actionable text by stable issue code. Keep the raw detail available separately. */
-export function doctorIssueAdvice(issue: DoctorIssue): string {
-  const advice = Object.hasOwn(issueAdvice, issue.type) ? issueAdvice[issue.type] : undefined;
-  if (locale() === "en" && issue.type !== "same_audio") return issue.detail;
-  if (issue.type === "suspicious_year") {
-    const year = /^year announced: (\d+)$/.exec(issue.detail)?.[1];
-    if (year) return t("Année indiquée : {0}. Vérifiez les métadonnées du fichier.", year);
-  }
-  return advice ? t(advice) : t("Consultez le détail technique fourni par Aède.");
-}

@@ -10,6 +10,7 @@ const meta = {
   render: (args) => (
     <section class="page result-page cd-page" style={{ "min-height": "640px" }}>
       <DvdHeader
+        mode={args.mode ?? "dvd"}
         native
         onEject={() => {}}
         onRefresh={() => {}}
@@ -19,7 +20,7 @@ const meta = {
         reading={["playing", "paused", "connecting"].includes(args.media?.status ?? "")}
         playing={["playing", "connecting"].includes(args.media?.status ?? "")}
         onOpen={() => {}}
-        onCd={() => {}}
+        onMode={() => {}}
       />
       <DvdContent {...args} />
     </section>
@@ -58,7 +59,7 @@ export const InteractiveMenu: Story = {
   play: async ({ canvasElement, args }) => {
     const c = within(canvasElement);
     expect(c.queryByRole("heading", { name: "Example concert" })).toBeNull();
-    expect(c.getByRole("switch", { name: "Lecteur DVD" })).toHaveAttribute("aria-checked", "true");
+    expect(c.getByRole("radio", { name: "DVD" })).toHaveAttribute("aria-checked", "true");
     expect(c.queryByText("Lecteur DVD", { exact: true })).toBeNull();
     expect(c.getByRole("button", { name: "Éjecter le DVD" })).toBeDisabled();
     expect(c.getByRole("button", { name: "Actualiser" })).toBeDisabled();
@@ -138,6 +139,7 @@ export const EmptyDrive: Story = {
     return (
       <section class="page result-page cd-page" style={{ "min-height": "640px" }}>
         <DvdHeader
+          mode="dvd"
           native
           busy={false}
           drive={{ id: "0000000000000003", name: "Optical drive", error: null, disc: null }}
@@ -146,7 +148,7 @@ export const EmptyDrive: Story = {
           onRefresh={() => setRefreshes((value) => value + 1)}
           onCancelRefresh={() => {}}
           onOpen={() => {}}
-          onCd={() => {}}
+          onMode={() => {}}
         />
         <DvdContent {...args} />
         <output data-testid="maintenance-counts">
@@ -272,5 +274,88 @@ export const PreservedSurround: Story = {
     expect(c.queryByText(/Mixage stéréo/)).toBeNull();
     expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     canvasElement.dataset.dvdOutputChecked = "passed";
+  },
+};
+
+const concert = {
+  name: "Example concert",
+  status: "playing" as const,
+  positionMs: 1000,
+  durationMs: 5101137,
+  title: 0,
+  titles: 2,
+  chapter: 0,
+  chapters: 10,
+  audio: 4352,
+  subtitle: -1,
+  audios: [
+    { id: 4352, label: "LPCM", language: "eng", multichannel: false },
+    { id: 4353, label: "TrueHD", language: "eng", multichannel: true },
+    { id: 4354, label: "TrueHD", language: "eng", multichannel: true },
+  ],
+  subtitles: [
+    { id: -1, label: "" },
+    { id: 4608, label: "PGS", language: "fra" },
+  ],
+  error: "",
+  programmes: [5101137, 3768806],
+  unreadable: 1,
+  audioFormat: { sampleRate: 96000, channelMask: 3, decodedBits: 32, epoch: 1 },
+};
+/** A Blu-ray lists programmes instead of menus and names streams by what the disc states. */
+export const Bluray: Story = {
+  args: {
+    mode: "bluray",
+    media: concert,
+    sources: [
+      { id: "1".repeat(32), name: "Example concert", kind: "bluray", drive: null, ready: true },
+    ],
+    selected: "1".repeat(32),
+  },
+  play: async ({ canvasElement, args }) => {
+    const c = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const modes = c.getAllByRole("radio");
+    expect(modes.map((mode) => mode.textContent)).toEqual(["CD", "DVD", "Blu-ray"]);
+    expect(modes[2]).toHaveAttribute("aria-checked", "true");
+    // One under another, equally wide, without clipping the longest label.
+    const boxes = modes.map((mode) => mode.getBoundingClientRect());
+    expect(new Set(boxes.map((box) => `${box.left} ${box.width}`)).size).toBe(1);
+    expect(boxes[1]!.top).toBeGreaterThanOrEqual(boxes[0]!.bottom);
+    expect(boxes[2]!.top).toBeGreaterThanOrEqual(boxes[1]!.bottom);
+    for (const mode of modes) expect(mode.scrollWidth).toBeLessThanOrEqual(mode.clientWidth);
+    expect(c.queryByRole("button", { name: t("Menu du DVD") })).toBeNull();
+    expect(c.queryByRole("combobox", { name: t("Titre DVD") })).toBeNull();
+    await userEvent.click(c.getByRole("combobox", { name: t("Programme") }));
+    await userEvent.click(page.getByRole("option", { name: /2 · 1:02:4\d$/ }));
+    expect(args.onCommand).toHaveBeenCalledWith({ kind: "title", index: 1 });
+    await userEvent.click(c.getByRole("combobox", { name: t("Piste audio") }));
+    expect(page.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "anglais · LPCM · Stéréo",
+      "anglais · TrueHD · Multicanal (1)",
+      "anglais · TrueHD · Multicanal (2)",
+    ]);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(c.getByRole("combobox", { name: t("Sous-titres") }));
+    await userEvent.click(page.getByRole("option", { name: "français" }));
+    expect(args.onCommand).toHaveBeenCalledWith({ kind: "subtitle", id: 4608 });
+    expect(c.getByText(/Un programme de ce disque est illisible/)).toBeVisible();
+    const art = canvasElement.querySelector(".dvd-disc-art")!.getBoundingClientRect();
+    const name = canvasElement.querySelector(".dvd-disc-art b")!.getBoundingClientRect();
+    expect(name.left).toBeGreaterThan(art.left);
+    expect(name.right).toBeLessThan(art.right);
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.blurayChecked = "passed";
+  },
+};
+export const BlurayEmpty: Story = {
+  args: { mode: "bluray", media: undefined, sources: [] },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    expect(c.getByRole("status")).toHaveTextContent(/BDMV/);
+    expect(c.getByRole("button", { name: t("Ouvrir un dossier Blu-ray") })).toBeEnabled();
+    expect(c.queryByRole("button", { name: t("Ouvrir une ISO") })).toBeNull();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+    canvasElement.dataset.blurayEmptyChecked = "passed";
   },
 };

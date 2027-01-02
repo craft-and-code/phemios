@@ -167,6 +167,7 @@ impl Client {
                             | "/api/admin/v1/file-tags/write"
                             | "/api/admin/v1/file-tags/identify"
                             | "/api/admin/v1/file-tags/pictures"
+                            | "/api/admin/v1/library-tools/acoustid"
                     )
                 {
                     // Packet/revision verification can read large originals; never retry a write.

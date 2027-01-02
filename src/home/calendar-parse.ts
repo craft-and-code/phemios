@@ -45,7 +45,7 @@ export function calendarEvents(text: string, now: number): CalendarEvents {
     if (from >= until || to < now || (to === now && to > from)) return;
     rows.set(key, {
       id: key,
-      title: String(event.summary || "Évènement").slice(0, 1024),
+      title: String(event.summary || t("Événement")).slice(0, 1024),
       start: from,
       end: to,
       allDay: start.isDate,

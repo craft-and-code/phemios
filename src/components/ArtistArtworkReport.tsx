@@ -106,6 +106,16 @@ export function ArtistArtworkReport(props: {
                       numberLabel(ready().artist_count),
                     )}
                   </p>
+                  <Show when={props.kind === "all"}>
+                    <p class="muted">
+                      {t(
+                        "Choisissez un type de visuel pour en rechercher ou en importer un. Les albums sans pochette figurent dans l’état de la bibliothèque.",
+                      )}{" "}
+                      <a href="#/doctor/health">
+                        {t("Voir le rapport sur l’état de la bibliothèque")}
+                      </a>
+                    </p>
+                  </Show>
                   <Show
                     when={ready().items.length}
                     fallback={<p>{t("Aucun visuel manquant dans cette catégorie.")}</p>}
@@ -130,7 +140,9 @@ export function ArtistArtworkReport(props: {
                                       when={row.musicbrainz_id}
                                       fallback={
                                         <>
-                                          {t("ID MusicBrainz absent")} ·{" "}
+                                          {t(
+                                            "ID MusicBrainz absent : la recherche de logo n’est pas possible.",
+                                          )}{" "}
                                           <a href="#/settings/services">
                                             {t("Vérifier les correspondances")}
                                           </a>

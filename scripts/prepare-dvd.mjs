@@ -1,5 +1,5 @@
 import { copyDvdTree, dvdPlugin } from "./dvd-files.mjs";
-/** Prepare the explicitly approved DVD runtime. No Java/JAR/Blu-ray component is copied. */
+/** Prepare the explicitly approved DVD runtime. No Java/JAR or Blu-ray disc-access component is copied. */
 import { buildDvdPcm, pcmPatchHash, prepareInstalledDvdPcm } from "./prepare-dvd-pcm.mjs";
 import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -23,7 +23,7 @@ export async function prepareDvd() {
   const config = JSON.parse(await readFile(join(root, "src-tauri/tauri.conf.json"), "utf8"));
   const identity = process.env.APPLE_SIGNING_IDENTITY ?? config.bundle.macOS.signingIdentity ?? "-";
   const signing = createHash("sha256").update(identity).digest("hex");
-  const stamp = `dvd-v5-pcm64 ${await pcmPatchHash()} ${version} ${process.arch} ${expected} ${signing}\n`;
+  const stamp = `dvd-v6-pcm64 ${await pcmPatchHash()} ${version} ${process.arch} ${expected} ${signing}\n`;
   try {
     if ((await readFile(join(destination, "runtime.txt"), "utf8")) === stamp) return;
   } catch (error) {

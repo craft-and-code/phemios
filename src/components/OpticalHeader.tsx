@@ -1,50 +1,62 @@
-import type { ParentProps } from "solid-js";
+import { For, type ParentProps } from "solid-js";
+import type { OpticalMode } from "../dvd/model";
 import { StickyHeader } from "./StickyHeader";
 import { t } from "../i18n";
-/** Optical modes reuse the app's binary switch and one shared toolbar typography. */
+const modes = [
+  { id: "cd", label: "CD" },
+  { id: "dvd", label: "DVD" },
+  { id: "bluray", label: "Blu-ray" },
+] as const;
+/** The three disc views share one toolbar and one switch. */
 export function OpticalHeader(
   props: ParentProps<{
-    dvd: boolean;
+    mode: OpticalMode;
     disabled?: boolean;
-    onChange?: ((dvd: boolean) => unknown) | undefined;
+    onChange?: ((mode: OpticalMode) => unknown) | undefined;
   }>,
 ) {
-  async function change(value: boolean, button: HTMLButtonElement) {
-    if (props.disabled || !props.onChange || value === props.dvd) return;
+  async function change(mode: OpticalMode, button: HTMLButtonElement) {
+    if (props.disabled || !props.onChange || mode === props.mode) return;
     const page = button.closest(".cd-page"),
-      focused = document.activeElement === button;
-    await props.onChange(value);
-    if (
-      focused &&
-      !button.isConnected &&
-      page?.isConnected &&
-      document.activeElement === document.body
-    )
-      page.querySelector<HTMLButtonElement>("[data-optical-mode]")?.focus({ preventScroll: true });
+      focused = button.parentElement?.contains(document.activeElement);
+    await props.onChange(mode);
+    // CD and DVD render their own header, so the pressed button may have been replaced.
+    if (focused && page?.isConnected)
+      page
+        .querySelector<HTMLButtonElement>('.optical-modes [aria-checked="true"]')
+        ?.focus({ preventScroll: true });
   }
   return (
     <StickyHeader>
       <div class="page-heading cd-header-heading">
-        <button
-          class="edition-switch"
-          type="button"
-          role="switch"
-          data-optical-mode=""
-          disabled={props.disabled || !props.onChange}
-          aria-checked={props.dvd}
-          aria-label={t("Lecteur DVD")}
-          title="CD / DVD"
-          onClick={(event) => void change(!props.dvd, event.currentTarget)}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-              event.preventDefault();
-              void change(event.key === "ArrowRight", event.currentTarget);
-            }
-          }}
-        >
-          <span aria-hidden="true">CD</span>
-          <span aria-hidden="true">DVD</span>
-        </button>
+        <div class="optical-modes" role="radiogroup" aria-label={t("Type de disque")}>
+          <For each={modes}>
+            {(item, index) => (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={props.mode === item.id}
+                tabindex={props.mode === item.id ? 0 : -1}
+                disabled={props.disabled || !props.onChange}
+                onClick={(event) => void change(item.id, event.currentTarget)}
+                onKeyDown={(event) => {
+                  const step =
+                    event.key === "ArrowRight" || event.key === "ArrowDown"
+                      ? 1
+                      : event.key === "ArrowLeft" || event.key === "ArrowUp"
+                        ? -1
+                        : 0;
+                  const next = step && modes[(index() + step + modes.length) % modes.length];
+                  if (!next) return;
+                  event.preventDefault();
+                  void change(next.id, event.currentTarget);
+                }}
+              >
+                {item.label}
+              </button>
+            )}
+          </For>
+        </div>
         <div class="cd-header-actions">{props.children}</div>
       </div>
     </StickyHeader>

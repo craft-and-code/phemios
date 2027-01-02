@@ -1,5 +1,5 @@
 import { createRoot, getOwner, runWithOwner } from "solid-js";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CdPage } from "./CdPage";
 
 const fixture = vi.hoisted(() => ({
@@ -15,6 +15,9 @@ const fixture = vi.hoisted(() => ({
   dvdEject: vi.fn(),
   dvdSelection: vi.fn(),
   dvdCancel: vi.fn(),
+  dvdMode: vi.fn(),
+  dvdShow: vi.fn(),
+  dvdStop: vi.fn(),
 }));
 vi.mock("solid-js/web", async (original) => ({
   ...(await original<typeof import("solid-js/web")>()),
@@ -34,6 +37,8 @@ vi.mock("../library/context", () => ({
     session: () => undefined,
     source: () => "local",
     dvd: {
+      mode: fixture.dvdMode,
+      show: fixture.dvdShow,
       sources: () => [],
       sourceId: () => "",
       refreshSources: async () => {},
@@ -51,7 +56,7 @@ vi.mock("../library/context", () => ({
       refresh: fixture.dvdRefresh,
       eject: fixture.dvdEject,
       cancelRefresh: fixture.dvdCancel,
-      stop: async () => {},
+      stop: fixture.dvdStop,
       open: async () => {},
       control: async () => {},
     },
@@ -82,6 +87,7 @@ const image = {
   },
 };
 
+beforeEach(() => fixture.dvdMode.mockReturnValue("dvd"));
 afterEach(() => vi.resetAllMocks());
 
 function mountPage() {
@@ -93,7 +99,8 @@ function mountPage() {
   });
   return {
     dispose,
-    showDvd: () => runWithOwner(owner, () => fixture.header.mock.calls.at(-1)![0].onDvd()),
+    show: (mode: string) =>
+      runWithOwner(owner, () => fixture.header.mock.calls.at(-1)![0].onMode(mode)),
   };
 }
 
@@ -143,11 +150,11 @@ const physical = { id: "0000000000000003", name: "Optical drive", error: null, d
 it("retains the physical drive across CD/DVD modes and ejects it without a DVD grant", async () => {
   fixture.scan.mockResolvedValue({ drives: [physical] });
   fixture.eject.mockResolvedValue({ drives: [physical] });
-  const { dispose, showDvd } = mountPage();
+  const { dispose, show } = mountPage();
   try {
     const cd = fixture.header.mock.calls[0]![0];
     await vi.waitFor(() => expect(cd.drive).toEqual(physical));
-    showDvd();
+    await show("dvd");
     const dvd = fixture.dvdHeader.mock.calls.at(-1)![0];
     expect(dvd.drive).toEqual(physical);
     expect(fixture.scan).toHaveBeenCalledOnce();
@@ -162,11 +169,11 @@ it("retains the physical drive across CD/DVD modes and ejects it without a DVD g
 
 it("refreshes the shared physical inventory before DVD discovery", async () => {
   fixture.scan.mockResolvedValue({ drives: [physical] });
-  const { dispose, showDvd } = mountPage();
+  const { dispose, show } = mountPage();
   try {
     const cd = fixture.header.mock.calls[0]![0];
     await vi.waitFor(() => expect(cd.drive).toEqual(physical));
-    showDvd();
+    await show("dvd");
     const dvd = fixture.dvdHeader.mock.calls.at(-1)![0];
     await dvd.onRefresh();
     expect(fixture.scan).toHaveBeenCalledTimes(2);
@@ -182,11 +189,11 @@ it("refreshes the shared physical inventory before DVD discovery", async () => {
 it("does not mistake the retained CUE image for the DVD physical drive", async () => {
   fixture.scan.mockResolvedValue({ drives: [image, physical] });
   fixture.eject.mockResolvedValue({ drives: [image, physical] });
-  const { dispose, showDvd } = mountPage();
+  const { dispose, show } = mountPage();
   try {
     const cd = fixture.header.mock.calls[0]![0];
     await vi.waitFor(() => expect(cd.drive).toEqual(image));
-    showDvd();
+    await show("dvd");
     const dvd = fixture.dvdHeader.mock.calls.at(-1)![0];
     expect(fixture.target.mock.calls.at(-1)?.[0]).toBeUndefined();
     await dvd.onEject();
@@ -207,11 +214,11 @@ it.each(["cancel", "leave"])(
           finish = resolve;
         }),
     );
-    const { dispose, showDvd } = mountPage();
+    const { dispose, show } = mountPage();
     try {
       const cd = fixture.header.mock.calls[0]![0];
       await vi.waitFor(() => expect(cd.drive).toEqual(physical));
-      showDvd();
+      await show("dvd");
       const dvd = fixture.dvdHeader.mock.calls.at(-1)![0];
       const pending = dvd.onRefresh();
       expect(fixture.scan).toHaveBeenCalledTimes(2);
@@ -241,11 +248,11 @@ it("retires an opened DVD through its exact transport instead of ejecting anothe
 it("retains the physical drive and exposes its ejection refusal in the DVD view", async () => {
   fixture.scan.mockResolvedValue({ drives: [physical] });
   fixture.eject.mockRejectedValue(Error("Drive refused ejection"));
-  const { dispose, showDvd } = mountPage();
+  const { dispose, show } = mountPage();
   try {
     const cd = fixture.header.mock.calls[0]![0];
     await vi.waitFor(() => expect(cd.drive).toEqual(physical));
-    showDvd();
+    await show("dvd");
     const dvd = fixture.dvdHeader.mock.calls.at(-1)![0];
     await dvd.onEject();
     expect(dvd.drive).toEqual(physical);
@@ -264,16 +271,52 @@ it("does not turn a CD refresh into DVD discovery after a mode change", async ()
         finish = resolve;
       }),
   );
-  const { dispose, showDvd } = mountPage();
+  const { dispose, show } = mountPage();
   try {
     const cd = fixture.header.mock.calls[0]![0];
     await vi.waitFor(() => expect(cd.drive).toEqual(physical));
     const pending = cd.onRefresh();
-    showDvd();
+    await show("dvd");
     finish({ drives: [physical] });
     await pending;
     expect(fixture.dvdRefresh).not.toHaveBeenCalled();
     expect(fixture.dvdHeader.mock.calls.at(-1)![0].drive).toEqual(physical);
+  } finally {
+    dispose();
+  }
+});
+
+it("moves between the three disc views and never lends the drive to Blu-ray", async () => {
+  fixture.scan.mockResolvedValue({ drives: [physical] });
+  const { dispose, show } = mountPage();
+  try {
+    await vi.waitFor(() => expect(fixture.header.mock.calls[0]![0].drive).toEqual(physical));
+    await show("bluray");
+    expect(fixture.dvdShow).toHaveBeenLastCalledWith("bluray");
+    const header = fixture.dvdHeader.mock.calls.at(-1)![0];
+    expect(header.mode).toBe("bluray");
+    expect(header.drive).toBeUndefined();
+    await header.onEject();
+    expect(fixture.eject).not.toHaveBeenCalled();
+    await header.onRefresh();
+    expect(fixture.dvdRefresh).not.toHaveBeenCalled();
+    await header.onMode("dvd");
+    expect(fixture.dvdShow).toHaveBeenLastCalledWith("dvd");
+    expect(header.mode).toBe("dvd");
+    expect(header.drive).toEqual(physical);
+    await header.onMode("cd");
+    expect(fixture.dvdStop).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+  }
+});
+
+it("returns to the Blu-ray view while its disc is open", () => {
+  fixture.dvdSelection.mockReturnValue({ token: "d".repeat(32), media: { status: "playing" } });
+  fixture.dvdMode.mockReturnValue("bluray");
+  const { dispose } = mountPage();
+  try {
+    expect(fixture.dvdHeader.mock.calls[0]![0].mode).toBe("bluray");
   } finally {
     dispose();
   }

@@ -97,7 +97,7 @@ it("resolves same-named artists by their source-qualified identity without chang
     "local artist",
     "Piste sans album",
   ]);
-  expect(playbackSelection({ items: [row] }, albums, [])[0]?.artist).toBe("Artistes divers");
+  expect(playbackSelection({ items: [row] }, albums, [])[0]?.artist).toBe("Artiste inconnu");
 });
 
 it("validates saved public radio rows separately from catalogue tracks", () => {

@@ -417,7 +417,8 @@ async fn aede_request_inner(
                         .as_ref()
                         .is_some_and(|body| body["bytes"].is_null() && body["candidate"].is_null());
                 // The user-authorized AcoustID key reaches only the local embedded engine.
-                if path == "/api/admin/v1/file-tags/identify"
+                let contribution = path == "/api/admin/v1/library-tools/acoustid";
+                if (contribution || path == "/api/admin/v1/file-tags/identify")
                     && body
                         .as_ref()
                         .is_some_and(|b| b.get("service_keys").is_some())
@@ -428,8 +429,9 @@ async fn aede_request_inner(
                     );
                 }
                 let acoustic = origin == phemios_core::federation::Source::Local
-                    && path == "/api/admin/v1/file-tags/identify"
-                    && body.as_ref().is_some_and(|b| b["operation"] == "analyze");
+                    && (contribution && method == "POST"
+                        || path == "/api/admin/v1/file-tags/identify"
+                            && body.as_ref().is_some_and(|b| b["operation"] == "analyze"));
                 if method == "POST" && (path == "/api/admin/v1/fetch" || logo_update || acoustic) {
                     if client.account()["account"]["role"] != "admin" {
                         return Err("Un administrateur Aède est nécessaire.".into());

@@ -33,6 +33,8 @@ The accepted stack is SolidJS, TypeScript, Vite and Tauri 2. Prettier, Oxlint an
 
 `tools/check.sh` is authoritative: formatting, lint, behavioral tests, TypeScript/build, bridge compatibility, Rust format/tests/Clippy/Rustdoc and native executable build. Run it before commits. `npm run build:native` additionally bundles the app. Distinguish browser checks, native host checks, other platforms and physical audio/copy acceptance.
 
+Work is finished only when every new or changed interface name and text has an English translation: labels, buttons, messages, native errors, menus and accessible names. French source text goes through `t(...)`, with its English entry in `src/i18n/en.json`. Search the changes for untranslated text before reporting completion; the translation tests in `src/i18n/` must pass.
+
 Hide a confirmed-empty optional section as a whole, including its heading, count and empty content container. Keep filters or pagination that can restore results outside the omitted section. Loading, failure explanations and useful creation/editing controls remain visible; unknown or failed data is not a confirmed empty result.
 
 Visual changes also follow [UI acceptance](docs/coding/ui-acceptance.md#visual-change-completion): verify the real component and production styles in a browser, with a focused geometry/interaction regression for the reported defect. Source checks alone do not establish visual acceptance.
@@ -40,3 +42,14 @@ Visual changes also follow [UI acceptance](docs/coding/ui-acceptance.md#visual-c
 ## Documentation and Git
 
 Repository-facing documentation, comments and commits are English; the initial UI uses French for French system locales and English for other locales. Use fictional libraries and generic paths. Keep durable design in `docs/design/`, present status in `docs/coding/current-state.md`, and stable engineering rules here. Markdown has no maximum line length. Commit one coherent part at a time, with imperative English subjects of at most 72 characters. Create commits only when the user requests them; do not publish or push without authorization.
+
+## Pull requests
+
+Open a pull request as a draft and keep it a draft until the checks below are done. Before requesting review, its description must state:
+
+- **Checks run:** each command with its result, and the platform it ran on. Name CI jobs that failed, were cancelled or are still pending.
+- **Tried in the app:** the actions performed and what happened, with the operating system version and the exact Aède and Phémios revisions used together. If the tested build contains other branches or uncommitted changes, say so.
+- **Test material:** what was really used, such as a physical disc in a drive, a decrypted folder on disk, an image or a generated fixture. A folder test is not a physical-disc test. For playback, say whether seeking and crossing chapter, clip and track boundaries were tried, and whether anyone listened to the output.
+- **Not tested:** everything relevant that was not checked, including other platforms and hardware.
+
+Claim only what was observed. When a maintainer reports a reproducible problem, add a failing test, fix it on the same branch and update the description before requesting another review.

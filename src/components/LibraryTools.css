@@ -39,6 +39,29 @@
   grid-column: 1/-1;
   margin: 0;
 }
+.disc-names-tracks {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.catalogue-relation .disc-names-tracks > li {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+.disc-names-tracks label {
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.disc-names-tracks input {
+  inline-size: 100%;
+  box-sizing: border-box;
+}
 .credit-editor-rows {
   display: grid;
   gap: 12px;

@@ -185,9 +185,13 @@ fn main() -> Result<(), String> {
     )?;
     let admitted = Arc::new(AtomicBool::new(true));
     let watch = admitted.clone();
-    let mut session = Session::spawn(reader, runtime, source, move || {
-        Ok(watch.load(Ordering::Acquire))
-    })?;
+    let mut session = Session::spawn(
+        reader,
+        runtime,
+        source,
+        move || Ok(watch.load(Ordering::Acquire)),
+        |_| {},
+    )?;
     session.command(Command::Play)?;
     let deadline = Instant::now() + Duration::from_secs(if linear { 15 } else { 12 });
     let activated = Instant::now();

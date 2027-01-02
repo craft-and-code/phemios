@@ -2,6 +2,7 @@
 //! controls a credential-free native reader; only normalized PCM reaches the common DSP.
 use crate::{
     Command, Pcm, Snapshot, Source,
+    controls::{Presentation, Request as Asked},
     wire::{self, Input, Output},
 };
 use std::{
@@ -26,6 +27,7 @@ pub struct Session {
     handle: Option<thread::JoinHandle<()>>,
     state: Arc<Mutex<Snapshot>>,
     closed: Arc<AtomicBool>,
+    presentation: Arc<Mutex<Presentation>>,
     /// Only normalized decoded source PCM, without its own device output.
     pub pcm: Pcm,
 }
@@ -36,9 +38,10 @@ impl Session {
         runtime: PathBuf,
         source: Source,
         current: impl Fn() -> Result<bool, String> + Send + 'static,
+        asked: impl Fn(Asked) + Send + 'static,
     ) -> Result<Self, String> {
         if !program.is_absolute() || !runtime.is_absolute() {
-            return Err("Lecteur DVD natif invalide.".into());
+            return Err("Lecteur vidéo natif invalide.".into());
         }
         current()?;
         let mut process = Process::new(program);
@@ -97,6 +100,7 @@ impl Session {
             &Input::Open {
                 source: source.path().to_path_buf(),
                 runtime,
+                disc: source.disc().cloned(),
             },
         ) {
             let _ = child.kill();
@@ -105,9 +109,8 @@ impl Session {
         }
         let pcm = Pcm::default();
         let state = Arc::new(Mutex::new(Snapshot {
-            name: source.name,
             status: "connecting".into(),
-            ..Default::default()
+            ..Snapshot::unopened(&source)
         }));
         let closed = Arc::new(AtomicBool::new(false));
         let stop = Arc::new(AtomicBool::new(false));
@@ -117,6 +120,8 @@ impl Session {
         let feed = pcm.clone();
         let ended = closed.clone();
         let quitting = stop.clone();
+        let presentation = Arc::new(Mutex::new(Presentation::default()));
+        let shown = presentation.clone();
         let handle = thread::spawn(move || {
             let (events, received) = mpsc::sync_channel(16);
             let listener = thread::spawn(move || {
@@ -143,6 +148,7 @@ impl Session {
             let mut voice = 0;
             let mut normal = false;
             let mut failure = None;
+            let mut presented = None;
             while !quitting.load(Ordering::Acquire) {
                 match current() {
                     Ok(false) if !paused => {
@@ -175,11 +181,19 @@ impl Session {
                         break;
                     }
                 }
+                // The window draws its bar from this; a failed write ends the pipe below anyway.
+                if let Some(next) = shown.lock().ok().map(|next| *next)
+                    && startup.is_none()
+                    && presented != Some(next)
+                {
+                    let _ = wire::write(&mut input, &Input::Present { presentation: next });
+                    presented = Some(next);
+                }
                 if pending
                     .as_ref()
                     .is_some_and(|(_, _, at)| at.elapsed() > Duration::from_secs(4))
                 {
-                    failure = Some("Le lecteur DVD ne répond pas.".into());
+                    failure = Some("Le lecteur vidéo ne répond pas.".into());
                     break;
                 }
                 if pending.is_none()
@@ -271,6 +285,7 @@ impl Session {
                             let _ = reply.send(error.map_or(Ok(()), Err));
                         }
                     }
+                    Ok(Ok(Output::Request { request })) => asked(request),
                     Ok(Ok(Output::Failure { message })) => {
                         failure = Some(message);
                         break;
@@ -287,7 +302,7 @@ impl Session {
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                 }
             }
-            let error = failure.unwrap_or_else(|| "Le lecteur DVD s’est arrêté.".into());
+            let error = failure.unwrap_or_else(|| "Le lecteur vidéo s’est arrêté.".into());
             if !normal && !quitting.load(Ordering::Acquire) {
                 feed.fail(error.clone());
             }
@@ -323,6 +338,7 @@ impl Session {
             handle: Some(handle),
             state,
             closed,
+            presentation,
             pcm,
         };
         match waiting.recv_timeout(Duration::from_secs(35)) {
@@ -333,7 +349,7 @@ impl Session {
             }
             Err(_) => {
                 session.close()?;
-                Err("Le lecteur DVD ne répond pas.".into())
+                Err("Le lecteur vidéo ne répond pas.".into())
             }
         }
     }
@@ -342,9 +358,15 @@ impl Session {
         let (tx, rx) = mpsc::sync_channel(1);
         self.commands
             .try_send((command, tx))
-            .map_err(|_| "Lecteur DVD occupé ou arrêté.")?;
+            .map_err(|_| "Le lecteur vidéo est occupé ou arrêté.")?;
         rx.recv_timeout(Duration::from_secs(5))
-            .map_err(|_| "Le lecteur DVD ne répond pas.")?
+            .map_err(|_| "Le lecteur vidéo ne répond pas.")?
+    }
+    /// Update the language and volume drawn on the picture.
+    pub fn present(&self, next: Presentation) {
+        if let Ok(mut held) = self.presentation.lock() {
+            *held = next;
+        }
     }
     /// A bounded observation of this one native reader.
     pub fn snapshot(&self) -> Result<Snapshot, String> {

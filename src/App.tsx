@@ -18,6 +18,7 @@ import { collectionSearchInput } from "./library/search-input";
 import { MusicEntityPage } from "./views/MusicEntityPage";
 import {
   listenDiagnosticFaults,
+  listenForDvdControls,
   listenForMediaKeys,
   nativeLanguageSupported,
   publishMediaKeys,
@@ -680,6 +681,9 @@ function AppContent(props: { onStartupReady?: (() => void) | undefined; freshLog
           if (mounted) setMediaKeysReady(ready);
         })
         .catch(console.error);
+      void listenForDvdControls((input) => {
+        if (mounted) void library.dvd.perform(input);
+      }).catch(console.error);
     }
     onCleanup(() => {
       mounted = false;

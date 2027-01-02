@@ -13,6 +13,15 @@ cargo run -p phemios-dvd --example reader_check -- /tmp/phemios-dvd-fixture/disc
 
 Repeat the reader check with the ISO path. It opens a native window but no audio device or account. Success requires observed menu activation, chapter change, nonzero decoded PCM and video pictures. Regular unit tests do not depend on VLC, the authoring tools or a desktop session. See [design and acceptance limits](../../../docs/design/dvd-playback.md).
 
+## Synthetic Blu-ray folder
+
+`bluray.py` writes an original decrypted `BDMV` folder whose single programme spans two clips. FFmpeg must be available. The check opens the native window without an audio device and reports chapters, seeking and the time taken across the clip boundary.
+
+```sh
+python3 tools/dvd-reader/fixtures/bluray.py /tmp/phemios-bluray-fixture
+cargo run -p phemios-dvd --features bluray --example bluray_check -- /tmp/phemios-bluray-fixture /absolute/runtime/lib/libvlc.dylib "/absolute/phemios-dvd-reader.app/Contents/MacOS/phemios-dvd-reader"
+```
+
 ## Native precision corpus
 
 `generate-pcm.sh <new-directory> <rate> <channels> [16|24]` writes an original deterministic WAV with distinct channel values and active low bits, then authors a real LPCM DVD. The source audio is ten seconds; the video has one extra second so completion is not confused with a title/menu presentation boundary. `reader_check` accepts expected native rate and WAVE mask followed by `linear`; it compares every delivered sample, checks speaker order and the shared DSP identity at unity, and requires the exact ten-second source frame count. It opens no audio device. The fixture's test signals are not intended for physical speakers.

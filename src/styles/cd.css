@@ -129,10 +129,26 @@
   border-bottom: none;
 }
 
-.cd-header-heading > .edition-switch {
-  width: 100px;
-  margin-inline-start: 0;
+.optical-modes {
+  display: inline-flex;
+  flex-direction: column;
   flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+.optical-modes > button {
+  min-block-size: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+}
+.optical-modes > button[aria-checked="true"],
+.optical-modes > button[aria-checked="true"]:hover:not(:disabled) {
+  color: var(--accent-text);
+  background: var(--accent);
 }
 
 .cd-header-maintenance {

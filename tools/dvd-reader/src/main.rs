@@ -1,5 +1,9 @@
 //! Native optical decoder only: no Aède/account/keychain/HTTP/webview or audio device code.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#[cfg(target_os = "macos")]
+mod controls;
+#[cfg(target_os = "macos")]
+use phemios_dvd::controls::{Controls, Presentation};
 use phemios_dvd::{
     NativeSession, Source, SourceKind,
     wire::{self, Input, Output},
@@ -35,24 +39,32 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Err("Start this private reader from Phémios.".into());
     }
     let mut input = BufReader::new(io::stdin());
-    let Some(Input::Open { source, runtime }) = wire::read(&mut input)? else {
+    let Some(Input::Open {
+        source,
+        runtime,
+        disc,
+    }) = wire::read(&mut input)?
+    else {
         return Err("Missing native DVD admission.".into());
     };
-    let source = Source::open(
-        &source,
-        if source.is_file() {
-            SourceKind::Iso
-        } else {
-            SourceKind::Folder
-        },
-    )?;
+    let title = if disc.is_some() {
+        "Phémios · Blu-ray"
+    } else {
+        "Phémios · DVD"
+    };
+    let source = match disc {
+        Some(disc) => Source::described(&source, disc)?,
+        None if source.is_file() => Source::open(&source, SourceKind::Iso)?,
+        None => Source::open(&source, SourceKind::Folder)?,
+    };
     let output = Arc::new(Mutex::new(BufWriter::new(io::stdout())));
     let quit = Arc::new(AtomicBool::new(false));
     let (commands, incoming) = mpsc::sync_channel(8);
     let closed = quit.clone();
     std::thread::spawn(move || {
-        while let Ok(Some(message @ (Input::Control { .. } | Input::Drained { .. }))) =
-            wire::read::<Input>(&mut input)
+        while let Ok(Some(
+            message @ (Input::Control { .. } | Input::Drained { .. } | Input::Present { .. }),
+        )) = wire::read::<Input>(&mut input)
         {
             if commands.send(message).is_err() {
                 break;
@@ -66,7 +78,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     tauri::Builder::default()
         .setup(move |app| {
             let window = tauri::window::WindowBuilder::new(app, "dvd-reader")
-                .title("Phémios · DVD")
+                .title(title)
                 .inner_size(960., 600.)
                 .min_inner_size(480., 300.)
                 .build()?;
@@ -82,6 +94,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     _ => return Err("DVD playback needs X11/XWayland".into()),
                 }
             };
+            #[cfg(target_os = "macos")]
+            let keys = controls::open(drawable);
             let closing = quit.clone();
             window.on_window_event(move |event| {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -105,10 +119,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let mut observed = Instant::now();
                     let mut generation = 0;
                     let mut ending = None;
+                    #[cfg(target_os = "macos")]
+                    let mut asking = Controls::default();
+                    #[cfg(target_os = "macos")]
+                    let mut shown = Presentation::default();
                     while !quit.load(Ordering::Acquire) {
                         if let Ok(message) = incoming.try_recv() {
                             if let Input::Drained { epoch } = message {
                                 dvd.pcm.drained(epoch)?;
+                            } else if let Input::Present { presentation } = message {
+                                #[cfg(target_os = "macos")]
+                                {
+                                    shown = presentation;
+                                }
+                                #[cfg(not(target_os = "macos"))]
+                                let _ = presentation;
                             } else if let Input::Control { id, command } = message {
                                 if matches!(command, phemios_dvd::Command::Play)
                                     || matches!(command, phemios_dvd::Command::Pause)
@@ -128,6 +153,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                         state: dvd.snapshot()?,
                                     },
                                 )?;
+                            }
+                        }
+                        // The window only asks; Phémios answers with an ordinary Control message.
+                        #[cfg(target_os = "macos")]
+                        while let Ok(event) = keys.try_recv() {
+                            if let Some(request) =
+                                asking.request(event, &dvd.snapshot()?, Instant::now())
+                            {
+                                send(&output, &Output::Request { request })?;
                             }
                         }
                         let format = dvd.pcm.format()?;
@@ -161,12 +195,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             ending = Some(format.epoch);
                         }
                         if observed.elapsed() > Duration::from_millis(150) {
-                            send(
-                                &output,
-                                &Output::State {
-                                    state: dvd.snapshot()?,
-                                },
-                            )?;
+                            let state = dvd.snapshot()?;
+                            #[cfg(target_os = "macos")]
+                            controls::update(&state, shown);
+                            send(&output, &Output::State { state })?;
                             observed = Instant::now();
                         }
                         if count == 0 {
@@ -175,6 +207,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             std::thread::yield_now();
                         }
                     }
+                    #[cfg(target_os = "macos")]
+                    controls::close();
                     send(&output, &Output::Closed)?;
                     dvd.close()?;
                     window.destroy().map_err(|_| "Fermeture DVD impossible.")?;

@@ -148,8 +148,14 @@ External players can copy companion covers, booklets and reports with the dedica
 
 ## DVD video
 
-In **CD and DVD**, choose **DVD video**, then **Play a DVD**, **Open an ISO** or **Open VIDEO_TS**. A single mounted DVD is selected directly; otherwise choose its volume in the system picker. Interactive menus appear in a Phémios video window. View/footer controls choose title, chapter, audio and subtitles. Click the video menu or use the direction/Activate buttons.
+In **CD, DVD and Blu-ray**, choose **DVD video**, then **Play a DVD**, **Open an ISO** or **Open VIDEO_TS**. A single mounted DVD is selected directly; otherwise choose its volume in the system picker. Interactive menus appear in a Phémios video window. View/footer controls choose title, chapter, audio and subtitles. Click the video menu or use the direction/Activate buttons.
 
 Java is not required. The DVD runtime is prepared with macOS builds; Windows/Linux build preparation requires matching VLC 3.0.24 libraries/plugins and a C compiler, and Linux an X11/XWayland window. Some disc protections can prevent playback.
 
 DVD audio retains the decoded source rate, precision and speaker layout through PCM64 and the shared 64-bit DSP. The view displays the actual rate/channel count. An endpoint that cannot retain them is refused. CD audio also shares this DSP at its native stereo 16-bit/44.1 kHz format; unmeasured track/album normalization is unavailable. Final device conversion follows the selected endpoint format. It does not support bit-perfect or DoP mode; these remain available for compatible original sources. Starting another source pauses the DVD. Closing the video window stops playback.
+
+## Blu-ray video
+
+In **CD, DVD and Blu-ray**, choose **Blu-ray**, then **Open a Blu-ray folder**. Select the folder of an already decrypted disc: the one that contains `BDMV`. For an ISO image, mount it first and choose the folder inside. The longest programme opens in a Phémios video window; the view and the footer choose another programme, a chapter, the audio track and the subtitles. The disc is not added to the library and is never changed.
+
+Phémios does not decrypt discs and does not show disc menus. A programme made of several files can pause for about half a second between two of them.

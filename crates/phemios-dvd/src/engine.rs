@@ -1,7 +1,8 @@
 use crate::{
-    Pcm, Source,
+    Disc, Pcm, Source,
     api::{Api, Ptr, Stats, Track},
     audio,
+    disc::Programme,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -40,13 +41,19 @@ impl Command {
         )
     }
 }
-/// An available DVD audio/subtitle choice.
-#[derive(Clone, Serialize, Deserialize)]
+/// An available audio/subtitle choice.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Choice {
     /// Runtime-owned track identifier.
     pub id: i32,
-    /// Attributed stream label.
+    /// Attributed stream label; the codec for a Blu-ray.
     pub label: String,
+    /// Three-letter code stated by a Blu-ray, or empty.
+    #[serde(default)]
+    pub language: String,
+    /// Stated by a Blu-ray audio stream only.
+    #[serde(default)]
+    pub multichannel: Option<bool>,
 }
 /// Bounded observation of the current DVD; it never exposes local paths.
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -82,13 +89,62 @@ pub struct Snapshot {
     pub displayed_pictures: i32,
     /// Actual decoded audio format, absent for an audio-free menu.
     pub audio_format: Option<crate::Format>,
+    /// Lengths of a Blu-ray's programmes, in milliseconds. A DVD has none: its menus list them.
+    pub programmes: Vec<i64>,
+    /// Blu-ray programmes that could not be read.
+    pub unreadable: u32,
 }
+impl Snapshot {
+    /// Facts known before the decoder starts.
+    pub fn unopened(source: &Source) -> Self {
+        let mut state = Self {
+            name: source.name.clone(),
+            status: "idle".into(),
+            subtitle: -1,
+            ..Default::default()
+        };
+        if let Some(disc) = source.disc() {
+            state.describe(disc, disc.longest(), 0);
+        }
+        state
+    }
+    pub(crate) fn describe(&mut self, disc: &Disc, title: usize, position: i64) {
+        self.programmes = disc.programmes.iter().map(Programme::duration).collect();
+        self.unreadable = disc.unreadable;
+        self.titles = disc.programmes.len() as i32;
+        self.title = title as i32;
+        if let Some(programme) = disc.programmes.get(title) {
+            self.position_ms = position;
+            self.duration_ms = programme.duration();
+            self.chapter = programme.chapter(position);
+            self.chapters = programme.chapters.len() as i32;
+            self.audios = programme.audios.clone();
+            self.subtitles = programme.subtitles.clone();
+            if !self.subtitles.is_empty() {
+                self.subtitles.insert(0, Choice::none());
+            }
+        }
+    }
+}
+impl Choice {
+    fn none() -> Self {
+        Self {
+            id: -1,
+            label: String::new(),
+            language: String::new(),
+            multichannel: None,
+        }
+    }
+}
+use folder::Folder;
 struct Engine {
     api: Api,
     instance: Ptr,
     media: Ptr,
     player: Ptr,
     pcm: Box<Pcm>,
+    source: Source,
+    folder: Option<Folder>,
 }
 impl Engine {
     fn new(runtime: PathBuf, source: Source, drawable: usize, pcm: Pcm) -> Result<Self, String> {
@@ -121,17 +177,23 @@ impl Engine {
             media: std::ptr::null_mut(),
             player: std::ptr::null_mut(),
             pcm: Box::new(pcm),
+            folder: source.disc().map(Folder::new),
+            source,
         };
-        let location = source.location()?;
+        let location = engine.source.location()?;
         unsafe {
-            engine.media = (engine.api.media_new_location)(instance, location.as_ptr());
+            if engine.folder.is_none() {
+                engine.media = (engine.api.media_new_location)(instance, location.as_ptr());
+            }
             engine.player = (engine.api.media_player_new)(instance);
-            if engine.media.is_null() || engine.player.is_null() {
-                return Err("Ouverture du lecteur DVD impossible.".into());
+            if engine.player.is_null() || (engine.media.is_null() && engine.folder.is_none()) {
+                return Err("Ouverture du lecteur vidéo impossible.".into());
             }
             engine.api.drawable(engine.player, drawable)?;
             engine.pcm.clock((engine.api.clock)());
-            (engine.api.media_player_set_media)(engine.player, engine.media);
+            if engine.folder.is_none() {
+                (engine.api.media_player_set_media)(engine.player, engine.media);
+            }
             (engine.api.video_set_key_input)(engine.player, 0);
             // Native-clock PCM64 leaves libVLC without a device output or time-stretch filter.
             (engine.api.audio_set_callbacks)(
@@ -146,9 +208,13 @@ impl Engine {
             (engine.api.audio_set_format)(engine.player, c"S16N".as_ptr(), 48_000, 2);
             (engine.api.audio_set_format_callbacks)(engine.player, Some(audio::setup), None);
         }
+        engine.load()?;
         Ok(engine)
     }
     fn apply(&mut self, command: Command) -> Result<(), String> {
+        if self.folder.is_some() {
+            return self.apply_folder(command);
+        }
         let state = self.snapshot(String::new());
         // SAFETY: this actor serializes all controls and retains player for every call.
         unsafe {
@@ -214,7 +280,11 @@ impl Engine {
                         .take(256)
                         .collect()
                 };
-                choices.push(Choice { id: item.id, label });
+                choices.push(Choice {
+                    id: item.id,
+                    label,
+                    ..Choice::none()
+                });
                 current = item.next;
             }
             if !head.is_null() {
@@ -224,6 +294,9 @@ impl Engine {
         choices
     }
     fn snapshot(&self, name: String) -> Snapshot {
+        if self.folder.is_some() {
+            return self.folder_snapshot(name);
+        }
         let mut stats = Stats::default();
         // SAFETY: the exact libVLC 3 stats layout is writable for this synchronous getter.
         unsafe {
@@ -255,6 +328,7 @@ impl Engine {
                 error: String::new(),
                 displayed_pictures: stats.displayed_pictures.max(0),
                 audio_format: self.pcm.format().ok().flatten(),
+                ..Default::default()
             }
         }
     }
@@ -275,6 +349,8 @@ impl Drop for Engine {
         }
     }
 }
+#[path = "engine_folder.rs"]
+mod folder;
 type Request = (Command, mpsc::SyncSender<Result<(), String>>);
 /// One native DVD actor. All controls are acknowledged; stopping never releases direct VLC audio.
 pub struct Session {
@@ -299,11 +375,7 @@ impl Session {
     ) -> Result<Self, String> {
         let name = source.name.clone();
         let pcm = Pcm::default();
-        let state = Arc::new(Mutex::new(Snapshot {
-            name: name.clone(),
-            status: "idle".into(),
-            ..Default::default()
-        }));
+        let state = Arc::new(Mutex::new(Snapshot::unopened(&source)));
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let (tx, rx) = mpsc::sync_channel::<Request>(8);
         let (ready, wait) = mpsc::sync_channel(1);
@@ -344,9 +416,11 @@ impl Session {
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
                     Err(mpsc::RecvTimeoutError::Timeout) => {}
                 }
+                let failed = engine.advance().err();
                 let mut next = engine.snapshot(name.clone());
-                if next.status == "error" {
-                    next.error = "Lecture DVD impossible : disque illisible, format ou protection non pris en charge.".into();
+                if next.status == "error" || failed.is_some() {
+                    next.status = "error".into();
+                    next.error = failed.unwrap_or_else(|| engine.failure().into());
                 }
                 if let Ok(mut s) = actor_state.lock() {
                     *s = next;
@@ -370,7 +444,7 @@ impl Session {
                 session
                     .stop
                     .store(true, std::sync::atomic::Ordering::Release);
-                Err("Le lecteur DVD ne répond pas.".into())
+                Err("Le lecteur vidéo ne répond pas.".into())
             }
         }
     }
@@ -379,9 +453,9 @@ impl Session {
         let (tx, rx) = mpsc::sync_channel(1);
         self.commands
             .try_send((command, tx))
-            .map_err(|_| "Lecteur DVD occupé ou arrêté.")?;
+            .map_err(|_| "Le lecteur vidéo est occupé ou arrêté.")?;
         rx.recv_timeout(Duration::from_secs(4))
-            .map_err(|_| "Le lecteur DVD ne répond pas.")?
+            .map_err(|_| "Le lecteur vidéo ne répond pas.")?
     }
     /// Read a bounded snapshot without waiting for the decoder.
     pub fn snapshot(&self) -> Result<Snapshot, String> {

@@ -80,7 +80,9 @@ export function MtvPlayerView(props: {
             value={props.year === undefined ? props.channel : "__year"}
             options={[
               { value: "__year", label: t("Par année"), disabled: !props.catalog?.years.length },
-              ...(props.catalog?.channels ?? [{ value: "1stday", label: "MTV — premier jour" }]),
+              ...(
+                props.catalog?.channels ?? [{ value: "1stday", label: "MTV — premier jour" }]
+              ).map((channel) => ({ ...channel, label: t(channel.label) })),
             ]}
             onChange={(value) =>
               value === "__year"

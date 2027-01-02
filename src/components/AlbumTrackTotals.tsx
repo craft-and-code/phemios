@@ -2,6 +2,7 @@ import { createMemo, Show } from "solid-js";
 import type { AlbumTrack } from "../library/album-tracks";
 import { includedSourceBytes, type AlbumStorage as Storage } from "../library/album-storage";
 import { t } from "../i18n";
+import { discLabel as discLabelFor } from "../library/album-credit";
 import { TrackDurationTotal } from "./TrackDurationTotal";
 import { AlbumStorage } from "./AlbumStorage";
 
@@ -11,6 +12,7 @@ export function AlbumTrackTotals(props: {
   storage: Storage | undefined;
   discs: readonly { disc: number | null }[];
   disc: number | null | undefined;
+  programmes?: boolean | undefined;
   excluded: (reference: string) => boolean;
 }) {
   const included = createMemo(
@@ -26,8 +28,7 @@ export function AlbumTrackTotals(props: {
   const includedDisc = createMemo(() =>
     discTracks().filter((row) => !props.excluded(row.reference)),
   );
-  const discLabel = () =>
-    displayedDisc() === null ? t("Disque non renseigné") : t("CD {0}", displayedDisc());
+  const discLabel = () => discLabelFor(displayedDisc() ?? null, props.programmes === true);
   const hasAlbumExclusions = () => included().length < (props.tracks?.length ?? 0);
   const showDisc = () => props.disc !== undefined;
   const showIncludedDisc = () => showDisc() && includedDisc().length < discTracks().length;

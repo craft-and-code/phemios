@@ -2,6 +2,7 @@ import { batch, createEffect, createMemo, createSignal, onCleanup, Show, untrack
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import { ejectCd, isNative, scanCd, openCdImage, identifyCd } from "../platform/desktop";
+import type { OpticalMode } from "../dvd/model";
 import { cdReference, cdPlaying, parseCd } from "../cd/model";
 import { CdContent } from "../components/CdContent";
 import { DvdHeader } from "../components/DvdHeader";
@@ -15,7 +16,14 @@ export function CdPage() {
   const library = useLibrary(),
     player = library.player,
     dvd = library.dvd;
-  const [dvdMode, setDvdMode] = createSignal(!!dvd.selection());
+  const [mode, setMode] = createSignal<OpticalMode>(dvd.selection() ? dvd.mode() : "cd");
+  const dvdMode = () => mode() !== "cd",
+    bluray = () => mode() === "bluray";
+  async function show(next: OpticalMode) {
+    if (next === "cd") await dvd.stop();
+    else await dvd.show(next);
+    if (alive) setMode(next);
+  }
   const [selected, setSelected] = createSignal("");
   const [opening, setOpening] = createSignal(false);
   const [ejecting, setEjecting] = createSignal(false),
@@ -42,7 +50,8 @@ export function CdPage() {
     library.source();
     if (dvdMode() && isNative() && library.session()) void untrack(dvd.refreshSources);
   });
-  const target = () => (dvdMode() ? physical() : active());
+  // A Blu-ray is a folder: its view never touches the drive that the other views share.
+  const target = () => (bluray() ? undefined : dvdMode() ? physical() : active());
   const cdReading = () =>
     player.isCd() && ["playing", "paused", "connecting"].includes(player.state().status);
   const maintenanceBusy = () =>
@@ -64,6 +73,7 @@ export function CdPage() {
       !opening() &&
       !ejecting() &&
       !refreshing() &&
+      !bluray() &&
       !dvd.busy() &&
       !target()?.disc &&
       !dvd.selection() &&
@@ -80,13 +90,14 @@ export function CdPage() {
   async function refresh() {
     if (!isNative() || maintenanceBusy() || cdReading() || dvd.reading()) return;
     const request = ++maintenance,
-      mode = dvdMode();
+      shown = mode();
     setRefreshing(true);
     setFailure("");
     try {
-      await read.refetch();
-      if (alive && request === maintenance && mode && dvdMode()) {
-        await dvd.refresh();
+      if (!bluray()) await read.refetch();
+      if (alive && request === maintenance && shown !== "cd" && mode() === shown) {
+        // Without a choice, refreshing the DVD view may adopt a mounted DVD; Blu-ray must not.
+        if (!bluray() || dvd.selection()) await dvd.refresh();
         if (alive && request === maintenance && dvdMode()) await dvd.refreshSources();
       }
     } finally {
@@ -161,7 +172,7 @@ export function CdPage() {
         fallback={
           <>
             <CdHeader
-              onDvd={() => setDvdMode(true)}
+              onMode={show}
               drive={active()}
               native={isNative()}
               opening={opening()}
@@ -198,12 +209,13 @@ export function CdPage() {
         }
       >
         <DvdHeader
+          mode={bluray() ? "bluray" : "dvd"}
           native={isNative()}
           busy={maintenanceBusy()}
           opening={dvd.opening()}
-          drive={physical()}
+          drive={target()}
           discAvailable={dvdSource()?.ready}
-          image={!!dvdSource() && dvdSource()!.kind !== "disc"}
+          image={bluray() || (!!dvdSource() && dvdSource()!.kind !== "disc")}
           selected={!!dvd.selection() || !!dvdSource()?.ready}
           reading={cdReading() || dvd.reading()}
           playing={discPlaying() || dvd.playing() || dvd.selection()?.media.status === "connecting"}
@@ -213,9 +225,10 @@ export function CdPage() {
           onRefresh={refresh}
           onCancelRefresh={cancelRefresh}
           onOpen={(kind) => (kind === "disc" && !!dvdSource() ? dvd.playSource() : dvd.open(kind))}
-          onCd={() => dvd.stop().then(() => setDvdMode(false))}
+          onMode={show}
         />
         <DvdContent
+          mode={bluray() ? "bluray" : "dvd"}
           sources={dvd.sources()}
           selected={dvd.sourceId()}
           onSelect={dvd.choose}

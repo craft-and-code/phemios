@@ -9,7 +9,7 @@ const meta = {
   component: AlbumIdentityLine,
   args: {
     artist: { reference: "artist:ensemble", name: "Ensemble des horizons" },
-    variousArtists: false,
+    missingArtist: undefined,
     year: null,
     onYear: fn(),
   },
@@ -70,7 +70,7 @@ export const KnownYear: Story = {
   },
 };
 export const VariousArtists: Story = {
-  args: { artist: undefined, variousArtists: true },
+  args: { artist: undefined, missingArtist: "Artistes divers" },
   play: ({ canvasElement }) => {
     checkGap(canvasElement, t("Année inconnue"));
     expect(within(canvasElement).getByText(t("Artistes divers"))).toBeVisible();

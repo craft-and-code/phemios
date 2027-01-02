@@ -138,7 +138,7 @@ export const Artwork: Story = {
     expect(logos.getByRole("link", { name: "Littoral Disques" })).toBeVisible();
     expect(logos.getByRole("button", { name: "Rechercher un logo" })).toBeVisible();
     expect(
-      logos.getByRole("button", { name: "Importer une image pour Example Records" }),
+      logos.getByRole("button", { name: "Importer une image pour Littoral Disques" }),
     ).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     canvasElement.dataset.artworkChecked = "passed";
@@ -147,14 +147,27 @@ export const Artwork: Story = {
 
 export const SeverityMarks: Story = {
   render: () => {
-    const issues = [
-      ["error", "damaged_audio"],
-      ["warning", "missing_cover"],
-      ["info", "other_edition"],
-    ].map(([severity, type]): DoctorIssue => ({
-      severity: severity as Severity,
+    const album = (name: string) => ({
+      kind: "release" as const,
+      reference: `release:${name}`,
+      name,
+    });
+    const issues = (
+      [
+        ["error", "damaged_audio", [{ kind: "track", reference: "track:nord", name: "Le Nord" }]],
+        ["warning", "missing_cover", [album("Marées")]],
+        [
+          "info",
+          "other_edition",
+          [album("Marées"), album("Une édition au titre assez long pour provoquer un retour")],
+        ],
+      ] satisfies [Severity, string, DoctorIssue["subjects"]][]
+    ).map(([severity, type, subjects]): DoctorIssue => ({
+      severity,
       label: "",
-      type: type!,
+      type,
+      subjects,
+      facts: {},
       detail: "Fixture diagnostics.",
       files: ["/music/Example/disc.flac"],
       file_count: 1,
@@ -195,6 +208,14 @@ export const SeverityMarks: Story = {
     }
     expect(new Set(shadows).size).toBe(3);
     const canvas = within(canvasElement);
+    expect(canvas.getByRole("link", { name: "Le Nord" })).toHaveAttribute(
+      "href",
+      "#/track/track%3Anord",
+    );
+    expect(canvas.getAllByRole("link", { name: "Marées" })[0]).toHaveAttribute(
+      "href",
+      "#/album/release%3AMar%C3%A9es",
+    );
     const errors = canvas.getByRole("button", { name: "Erreurs" });
     await userEvent.click(errors);
     expect(errors).toHaveAttribute("aria-pressed", "true");

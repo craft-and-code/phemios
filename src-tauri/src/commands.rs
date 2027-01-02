@@ -45,6 +45,9 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "mtv_detached_window_v1",
             "native_session_read",
             "native_dvd_v1",
+            "bluray_folders_v1",
+            #[cfg(target_os = "macos")]
+            "dvd_window_controls_v1",
             "native_cd_dsp_v1",
             "native_dvd_pcm64_v1",
             "local_account_init_v1",
@@ -55,6 +58,8 @@ pub(crate) fn runtime_info() -> Result<RuntimeInfo, String> {
             "audio_chain_diagnostic_v1",
             "support_host_v1",
             "library_tools_v1",
+            "disc_names_v1",
+            "acoustid_contribution_v1",
             "account_backup_v1",
             "library_integrity_v1",
             "library_maintenance_v1",

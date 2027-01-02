@@ -5,15 +5,16 @@ import type { Artist } from "../library/types";
 /** Artist and edition year share one wrapping row before optional source badges. */
 export function AlbumIdentityLine(props: {
   artist: Pick<Artist, "reference" | "name"> | undefined;
-  variousArtists: boolean;
+  /** Shown when no principal artist exists: a compilation or an unknown artist. */
+  missingArtist: string | undefined;
   year: number | null;
   onYear: (year: number) => void;
   children?: JSX.Element;
 }) {
   return (
     <p class="album-edition-line">
-      <Show when={props.variousArtists}>
-        <span>{t("Artistes divers")}</span>
+      <Show when={props.missingArtist}>
+        <span>{props.missingArtist}</span>
       </Show>
       <Show when={props.artist}>
         {(artist) => (
@@ -22,7 +23,7 @@ export function AlbumIdentityLine(props: {
           </a>
         )}
       </Show>
-      <Show when={props.artist || props.variousArtists}>·</Show>
+      <Show when={props.artist || props.missingArtist}>·</Show>
       <Show when={props.year !== null} fallback={<span>{t("Année inconnue")}</span>}>
         <button
           class="metadata-link"

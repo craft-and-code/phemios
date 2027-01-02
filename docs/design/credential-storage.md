@@ -4,7 +4,7 @@ Aède account passwords use salted Argon2id verifiers; Phémios never persists a
 
 ## Encrypted native documents
 
-The shared native codec uses the existing ring AES-256-GCM implementation, an OS-random 96-bit nonce for each publication, and authenticated owning-namespace metadata. The versioned envelope rejects truncation, changed ciphertext, wrong keys and source/account substitution. The local desktop configuration (including Fanart.tv, AcoustID, Discogs, JamBase, Ticketmaster and the generated bootstrap secret), ListenBrainz credentials/outbox and private calendar URLs use this envelope. Tidal and Qobuz retain their existing macOS Keychain grants.
+The shared native codec uses the existing ring AES-256-GCM implementation, an OS-random 96-bit nonce for each publication, and authenticated owning-namespace metadata. The versioned envelope rejects truncation, changed ciphertext, wrong keys and source/account substitution. The local desktop configuration (including Fanart.tv, both AcoustID keys, Discogs, JamBase, Ticketmaster and the generated bootstrap secret), ListenBrainz credentials/outbox and private calendar URLs use this envelope. Tidal and Qobuz retain their existing macOS Keychain grants.
 
 A random 256-bit master key is retained in macOS Keychain. Windows protects it with DPAPI CurrentUser through the installed Windows PowerShell and stores only its protected bytes. Linux uses the desktop Secret Service through /usr/bin/secret-tool (libsecret-tools); an available unlocked service is required. These adapters introduce no new Cargo dependency or plaintext fallback. Master-key selection hashes exact native installation-path bytes, including non-Unicode names, and never uses a user-entered account name or provider token.
 

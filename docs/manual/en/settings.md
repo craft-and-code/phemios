@@ -26,13 +26,17 @@ To remove a suggestion, select its row and choose **Remove the selected tag from
 
 ## Chromaprint fingerprints
 
-In **Preferences → External sources**, select the libraries and choose **Compute Chromaprint fingerprints** with an Aède administrator account. Progress shows processed files and failures for each library. Aède keeps existing fingerprints and requires `fpcalc` or FFmpeg with Chromaprint support on its host machine. The calculation sends no data to AcoustID.
+In **Preferences → External services**, select the libraries and choose **Compute Chromaprint fingerprints** with an Aède administrator account. Progress shows processed files and failures for each library. Aède keeps existing fingerprints and requires `fpcalc` or FFmpeg with Chromaprint support on its host machine. The calculation sends no data to AcoustID.
 
 ## AcoustID identification
 
 In **Settings → External sources**, save your **AcoustID user key**. Find your existing personal key in your [AcoustID account](https://acoustid.org/api-key). AcoustID requires it for lookups from January 1, 2027. Phémios stores it in its private local configuration and the bundled Aède engine supplies the application key. For a remote library, configure both keys on its Aède server.
 
 When you request an identification, AcoustID receives the two keys, the fingerprint and the duration. The audio file stays on your machine.
+
+## AcoustID contributions
+
+You can give fingerprints to the public AcoustID database, which helps others identify rare editions. This is off by default. After an administrator turns on **Suggest tracks to send to AcoustID**, Phémios lists the tracks that have a current fingerprint and a confirmed MusicBrainz recording. Nothing is sent until you review the list, leave out what you want and confirm. A contribution contains the fingerprint, the duration and the MusicBrainz identifier; it becomes public and is linked to your AcoustID account. File names, tags, notes and listening history are never sent. A library on a remote server uses the keys of that server. The public service is free for non-commercial use.
 
 ## Tracks excluded from albums
 

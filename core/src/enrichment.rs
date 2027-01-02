@@ -8,11 +8,13 @@ pub fn attach_service_keys(body: &mut Value, keys: &Value, status: &Value) -> Re
     if request.contains_key("service_keys") || request.contains_key("discogs_token") {
         return Err("Les clés des sources externes restent dans la configuration native.".into());
     }
-    let acoustid_lookup = request.get("identify") == Some(&Value::Bool(true))
-        || request.get("operation").and_then(Value::as_str) == Some("analyze");
+    let acoustid = request.get("identify") == Some(&Value::Bool(true))
+        || request.get("operation").and_then(Value::as_str) == Some("analyze")
+        // Only a contribution names its tracks by reference.
+        || request.contains_key("references");
     let mut shared = json!({});
     for (stored, wire) in [("fanart", "fanarttv"), ("acoustid_user", "acoustid_user")] {
-        if stored == "acoustid_user" && !acoustid_lookup {
+        if stored == "acoustid_user" && !acoustid {
             continue;
         }
         if let Some(value) = keys.get(stored) {

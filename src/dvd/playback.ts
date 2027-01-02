@@ -8,6 +8,12 @@ import {
   dvdSources,
   type DvdSource,
   dvdSelection,
+  parseDvdInput,
+  isBluray,
+  videoMode,
+  type DvdSourceKind,
+  type VideoMode,
+  type DvdRequest,
   type DvdCommand,
   type DvdSelection,
 } from "./model";
@@ -32,9 +38,14 @@ export function createDvdPlayback(options: {
   const [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal("");
   const [foreground, setForeground] = createSignal(false);
-  const [opening, setOpening] = createSignal<"disc" | "iso" | "folder">();
-  const [sources, setSources] = createSignal<DvdSource[]>([]),
-    [sourceId, setSourceId] = createSignal("");
+  const [opening, setOpening] = createSignal<DvdSourceKind>();
+  // DVD and Blu-ray keep their own choice: one view never lists or starts the other's source.
+  const [mode, setMode] = createSignal<VideoMode>("dvd");
+  const [offered, setSources] = createSignal<DvdSource[]>([]),
+    [chosen, setChosen] = createSignal<Partial<Record<VideoMode, string>>>({});
+  const sources = createMemo(() => offered().filter((row) => videoMode(row.kind) === mode()));
+  const sourceId = () => chosen()[mode()] ?? "";
+  const setSourceId = (id: string) => setChosen((ids) => ({ ...ids, [mode()]: id }));
   let listing = 0;
   async function refreshSources() {
     const request = ++listing;
@@ -42,8 +53,8 @@ export function createDvdPlayback(options: {
       const ticket = capture();
       const raw = await call(ticket.source, ticket.owner, { kind: "sources" });
       if (!ticket.current() || request !== listing) return;
-      const rows = dvdSources(raw);
-      setSources(rows);
+      setSources(dvdSources(raw));
+      const rows = sources();
       if (sourceId() && !rows.some((row) => row.id === sourceId())) setSourceId("");
       if (!sourceId() && rows.length) setSourceId((rows.find((row) => row.ready) ?? rows[0])!.id);
     } catch (e) {
@@ -150,7 +161,7 @@ export function createDvdPlayback(options: {
         return;
       }
       const next = dvdSelection(raw);
-      if (!next) throw Error(t("Le lecteur DVD n’a pas confirmé la lecture."));
+      if (!next) throw Error(t("Le lecteur vidéo n’a pas confirmé la lecture."));
       held = ticket;
       setSelection(next);
       setForeground(true);
@@ -162,8 +173,9 @@ export function createDvdPlayback(options: {
       if (submittedStart === pending) submittedStart = undefined;
     }
   }
-  const open = (kind: "disc" | "iso" | "folder") => {
+  const open = (kind: DvdSourceKind) => {
     if (busy()) return Promise.resolve();
+    setMode(videoMode(kind));
     const request = ++openingTicket;
     setOpening(kind);
     return run(async () => {
@@ -192,7 +204,7 @@ export function createDvdPlayback(options: {
   const choose = (id: string) =>
     run(async () => {
       const row = sources().find((row) => row.id === id);
-      if (!row) throw Error(t("La sélection DVD a changé."));
+      if (!row) throw Error(t("La sélection du disque a changé."));
       const ticket = capture(),
         attempt = ++starts;
       const previous = selection();
@@ -268,7 +280,15 @@ export function createDvdPlayback(options: {
   async function control(command: DvdCommand) {
     const previous = selection(),
       ticket = held;
-    if (!previous || !ticket?.current() || previous.media.status === "idle") return;
+    if (!previous || !ticket?.current()) return;
+    if (previous.media.status === "idle") {
+      // A Blu-ray lists its programmes before it opens: choosing one starts it.
+      if (!isBluray(previous.media) || command.kind === "pause") return;
+      await resumeSelected(previous.token, ticket, ++starts);
+      if (selection()?.token === previous.token && selection()?.media.status !== "idle")
+        await control(command);
+      return;
+    }
     const attempt = starts,
       observed = operation;
     const current = () =>
@@ -288,6 +308,44 @@ export function createDvdPlayback(options: {
     setSelection(dvdSelection(raw));
     if (resume) await resumeSelected(previous.token, ticket, ++starts);
   }
+  // Only the latest input waits while a command runs: held arrows send absolute positions.
+  let waiting: { token: string; request: DvdRequest } | undefined;
+  /** Perform input from the video window for exactly the disc that is still open. */
+  async function perform(raw: unknown) {
+    const input = parseDvdInput(raw);
+    if (!input || selection()?.token !== input.token || !options.allowed()) return;
+    const { request } = input;
+    if (request.kind === "volume") return volume(request.value);
+    if (busy()) {
+      waiting = input;
+      return;
+    }
+    switch (request.kind) {
+      case "play":
+        // A late second press must not restart audio that is already playing.
+        return selection()?.media.status === "playing" ? undefined : resume();
+      case "pause":
+        return pause();
+      default:
+        return run(() => control(request));
+    }
+  }
+  createEffect(() => {
+    if (busy() || !waiting) return;
+    const next = waiting;
+    waiting = undefined;
+    void untrack(() => perform(next));
+  });
+  const pause = () =>
+    run(async () => {
+      starts++;
+      await control({ kind: "pause" });
+    });
+  const resume = () =>
+    run(async () => {
+      const previous = selection();
+      if (previous) await resumeSelected(previous.token, capture(), ++starts);
+    });
   async function pauseForHandoff() {
     starts++;
     // An in-flight native Start can still own output until its exact Stop is acknowledged.
@@ -322,7 +380,7 @@ export function createDvdPlayback(options: {
     options.identity();
     listing++;
     setSources([]);
-    setSourceId("");
+    setChosen({});
     void untrack(stop).catch((e) => {
       if (!disposed) setError(message(e));
     });
@@ -331,7 +389,7 @@ export function createDvdPlayback(options: {
     if (!options.allowed()) {
       listing++;
       setSources([]);
-      setSourceId("");
+      setChosen({});
       void untrack(stop).catch((e) => {
         if (!disposed) setError(message(e));
       });
@@ -401,6 +459,14 @@ export function createDvdPlayback(options: {
     }
   }
   return {
+    /** Which of the two video views the transport and its choices belong to. */
+    mode,
+    /** Leave the other view's disc before showing this one. */
+    show: async (next: VideoMode) => {
+      if (next === mode()) return;
+      if (selection()) await stop();
+      if (!disposed) setMode(next);
+    },
     sources,
     sourceId,
     refreshSources,
@@ -430,16 +496,9 @@ export function createDvdPlayback(options: {
     active: () => !!selection() && foreground(),
     playing: () => selection()?.media.status === "playing",
     pauseForHandoff,
-    pause: () =>
-      run(async () => {
-        starts++;
-        await control({ kind: "pause" });
-      }),
-    resume: () =>
-      run(async () => {
-        const previous = selection();
-        if (previous) await resumeSelected(previous.token, capture(), ++starts);
-      }),
+    pause,
+    resume,
+    perform,
     stop: async () => {
       const request = operation + 1;
       setError("");

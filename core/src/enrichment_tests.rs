@@ -104,3 +104,12 @@ fn the_acoustid_user_key_only_reaches_a_lookup_on_a_compatible_engine() {
         assert!(unrelated.get("service_keys").is_none());
     }
 }
+
+#[test]
+fn a_contribution_carries_the_acoustid_user_key() {
+    let keys = json!({"acoustid_user":"fictional-user-key"});
+    let status = json!({"capabilities":["fetch_service_keys","acoustid_user_key_v1"]});
+    let mut body = json!({"references":["track:example"]});
+    attach_service_keys(&mut body, &keys, &status).unwrap();
+    assert_eq!(body["service_keys"], keys);
+}

@@ -35,6 +35,7 @@ export interface ToolPreferences extends CoverSizes {
   credits: boolean;
   portraits: boolean;
   identify: boolean;
+  contributeFingerprints: boolean;
   covers: boolean;
   fanart: boolean;
   lyrics: boolean;
@@ -61,6 +62,7 @@ export const defaultToolPreferences: ToolPreferences = {
   credits: false,
   portraits: false,
   identify: false,
+  contributeFingerprints: false,
   covers: true,
   fanart: false,
   lyrics: false,
@@ -110,6 +112,7 @@ function validate(raw: unknown): ToolPreferences {
       row.credits === undefined ? false : row.credits,
       row.portraits ?? false,
       row.identify ?? false,
+      row.contributeFingerprints ?? false,
       row.covers,
       row.fanart,
       row.lyrics,
@@ -171,6 +174,7 @@ function validate(raw: unknown): ToolPreferences {
     credits: row.credits ?? false,
     portraits: row.portraits ?? false,
     identify: row.identify ?? false,
+    contributeFingerprints: row.contributeFingerprints ?? false,
     showMissingAlbums: row.showMissingAlbums === undefined ? true : row.showMissingAlbums,
   };
 }

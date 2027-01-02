@@ -98,7 +98,7 @@ export function AnalysisIdentity(props: {
           : `${Math.floor(props.data.duration / 60)}:${String(Math.floor(props.data.duration % 60)).padStart(2, "0")}`,
         props.data.size === undefined
           ? props.tr("Taille inconnue")
-          : number(props.data.size / 1_000_000, "Mo"),
+          : number(props.data.size / 1_000_000, props.locale.startsWith("fr") ? "Mo" : "MB"),
         number(props.data.bitrate, "kb/s"),
       ].join(" · "),
       note: props.tr(

@@ -1,3 +1,4 @@
+import { missingAlbumArtist } from "./album-credit";
 import { createPlaybackAmbience } from "./playback-ambience";
 import { createOutputProfiles } from "./output-profiles";
 import { outputRoute, type ListeningPolicy } from "./output-profile-store";
@@ -1301,7 +1302,7 @@ export function createPlayback(
               album,
               videos,
               audioCount!,
-              first?.artist ?? album.artistName ?? t("Artistes divers"),
+              first?.artist ?? album.artistName ?? missingAlbumArtist(album),
             ),
           ];
         }

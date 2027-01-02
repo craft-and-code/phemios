@@ -1,4 +1,5 @@
 import { SettingsListenBrainz } from "./SettingsListenBrainz";
+import { SettingsAcoustidContribution } from "./SettingsAcoustidContribution";
 import { DiscogsTokenField } from "../components/DiscogsTokenField";
 import { EnrichmentOptionsView } from "../components/EnrichmentOptionsView";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
@@ -301,7 +302,7 @@ export function SettingsServices() {
       <h3>Chromaprint</h3>
       <p class="muted">
         {t(
-          "Aède utilise fpcalc pour calculer les empreintes manquantes sur la machine qui héberge chaque bibliothèque. Aucun envoi vers AcoustID.",
+          "Aède utilise fpcalc pour calculer les empreintes manquantes sur la machine qui héberge chaque bibliothèque. Ce calcul n’envoie rien à AcoustID.",
         )}
       </p>
       <ActionButton
@@ -311,6 +312,7 @@ export function SettingsServices() {
       >
         {t("Calculer les empreintes Chromaprint")}
       </ActionButton>
+      <SettingsAcoustidContribution />
       <Show
         when={
           !targets().length ||

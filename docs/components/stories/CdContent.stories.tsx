@@ -4,6 +4,7 @@ import { createSignal, Show, type ComponentProps } from "solid-js";
 import { createCdIdentification } from "../../../src/cd/identification";
 import { OpticalMaintenance } from "../../../src/components/OpticalMaintenance";
 import { CdHeader } from "../../../src/components/CdHeader";
+import type { OpticalMode } from "../../../src/dvd/model";
 import { DvdHeader } from "../../../src/components/DvdHeader";
 import { DvdContent } from "../../../src/components/DvdContent";
 import { cdPlaybackAction, cdPlaying } from "../../../src/cd/model";
@@ -282,11 +283,11 @@ export const AutomaticTrackNames: Story = {
 
 export const OpticalModes: Story = {
   render: (args) => {
-    const [dvd, setDvd] = createSignal(false);
+    const [mode, setMode] = createSignal<OpticalMode>("cd");
     return (
       <section class="page result-page cd-page" style={{ "min-height": "640px" }}>
         <Show
-          when={dvd()}
+          when={mode() !== "cd"}
           fallback={
             <>
               <CdHeader
@@ -299,7 +300,7 @@ export const OpticalModes: Story = {
                 reading={false}
                 discPlaying={false}
                 transportBusy={false}
-                onDvd={() => setDvd(true)}
+                onMode={setMode}
                 onOpen={() => {}}
                 onEject={() => {}}
                 onRefresh={() => {}}
@@ -310,13 +311,14 @@ export const OpticalModes: Story = {
           }
         >
           <DvdHeader
+            mode={mode() === "bluray" ? "bluray" : "dvd"}
             native
             onEject={() => {}}
             onRefresh={() => {}}
             onCancelRefresh={() => {}}
             busy={false}
             onOpen={() => {}}
-            onCd={() => setDvd(false)}
+            onMode={setMode}
           />
           <DvdContent media={undefined} busy={false} error="" onCommand={() => {}} />
         </Show>
@@ -326,17 +328,17 @@ export const OpticalModes: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement),
       page = canvasElement.querySelector<HTMLElement>(".cd-page")!;
-    const mode = () => c.getByRole("switch", { name: t("Lecteur DVD") });
+    const mode = () => c.getByRole("radio", { checked: true });
     expect(c.queryByText(t("Lecteur CD"), { exact: true })).toBeNull();
     const type = getComputedStyle(mode());
     const style = { size: type.fontSize, weight: type.fontWeight };
-    const toggleBounds = mode().getBoundingClientRect();
+    const toggleBounds = c.getByRole("radiogroup").getBoundingClientRect();
     expect(
       Math.abs(
         toggleBounds.left - page.querySelector(".page-heading")!.getBoundingClientRect().left,
       ),
     ).toBeLessThan(1);
-    const label = mode().querySelector("span:last-child")!;
+    const label = c.getByRole("radio", { name: "Blu-ray" });
     const text = document.createRange();
     text.selectNodeContents(label);
     const word = text.getBoundingClientRect(),
@@ -349,12 +351,11 @@ export const OpticalModes: Story = {
     const cdEmpty = page.querySelector<HTMLElement>(".empty-state")!.getBoundingClientRect();
     const cdGap = cdEmpty.top - page.querySelector("header")!.getBoundingClientRect().bottom;
     const bottomGap = page.getBoundingClientRect().bottom - cdEmpty.bottom;
-    expect(mode()).toHaveAttribute("aria-checked", "false");
+    expect(mode()).toHaveTextContent(/^CD$/);
     mode().focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(mode()).toHaveAttribute("aria-checked", "true");
+    expect(mode()).toHaveTextContent(/^DVD$/);
     expect(mode()).toHaveFocus();
-    expect(c.queryByText(t("Lecteur DVD"), { exact: true })).toBeNull();
     const dvdStyle = getComputedStyle(mode());
     expect({ size: dvdStyle.fontSize, weight: dvdStyle.fontWeight }).toEqual(style);
     expect(c.queryByRole("button", { name: t("CD audio") })).toBeNull();
@@ -375,10 +376,22 @@ export const OpticalModes: Story = {
     ).toBeLessThan(1);
     const icon = empty.querySelector("svg")!.getBoundingClientRect();
     expect(Math.abs((icon.left + icon.right - dvdEmpty.left - dvdEmpty.right) / 2)).toBeLessThan(1);
-    await userEvent.keyboard("{ArrowLeft}");
-    expect(mode()).toHaveAttribute("aria-checked", "false");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(mode()).toHaveTextContent(/^Blu-ray$/);
     expect(mode()).toHaveFocus();
+    expect(c.getByRole("button", { name: t("Ouvrir un dossier Blu-ray") })).toBeEnabled();
+    expect(c.queryByRole("button", { name: t("Lire un DVD") })).toBeNull();
+    // The switch keeps its place while the views change around it.
+    const moved = c.getByRole("radiogroup").getBoundingClientRect();
+    expect([moved.left, moved.top, moved.width]).toEqual([
+      toggleBounds.left,
+      toggleBounds.top,
+      toggleBounds.width,
+    ]);
     expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
+    await userEvent.keyboard("{ArrowRight}");
+    expect(mode()).toHaveTextContent(/^CD$/);
+    expect(mode()).toHaveFocus();
     canvasElement.dataset.opticalModesChecked = "passed";
   },
 };

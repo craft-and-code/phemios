@@ -1182,7 +1182,7 @@ describe("queue additions", () => {
       expect(playbackDisplay(p.current(), p.state(), p.queue())?.album).toBe(album);
       expect(playbackDisplay(p.current(), p.state(), p.queue())).toMatchObject({
         title: "Third",
-        artist: "Artistes divers",
+        artist: "Artiste inconnu",
       });
       expect(playbackStart).not.toHaveBeenCalled();
       expect(playbackAppend).not.toHaveBeenCalled();

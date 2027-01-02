@@ -1,12 +1,13 @@
 import { OpticalMaintenance } from "./OpticalMaintenance";
 import type { CdDrive } from "../cd/model";
+import type { OpticalMode } from "../dvd/model";
 import { t } from "../i18n";
 import { ActionButton } from "./ActionButton";
 import { OpticalHeader } from "./OpticalHeader";
 
 /** Optical actions remain visible without a drive; active native reading blocks probing/ejection. */
 export function CdHeader(props: {
-  onDvd?: () => void;
+  onMode?: (mode: OpticalMode) => unknown;
   drive: CdDrive | undefined;
   native: boolean;
   opening: boolean;
@@ -24,9 +25,9 @@ export function CdHeader(props: {
   const ejectLabel = () => (props.drive?.image ? t("Fermer l’image CD") : t("Éjecter le CD"));
   return (
     <OpticalHeader
-      dvd={false}
+      mode="cd"
       disabled={props.opening || props.ejecting || props.transportBusy}
-      onChange={props.onDvd ? () => props.onDvd?.() : undefined}
+      onChange={props.onMode}
     >
       <ActionButton
         icon="folder"

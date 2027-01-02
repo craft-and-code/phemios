@@ -29,7 +29,7 @@ pub(super) fn output(
         SpeakerMapper::new(input.layout(), ChannelLayout::STEREO)?;
         return Ok(ChannelLayout::STEREO);
     }
-    Err("La sortie ne conserve pas tous les canaux du DVD.".into())
+    Err("La sortie ne conserve pas tous les canaux du disque.".into())
 }
 #[cfg(test)]
 #[path = "media_layout_tests.rs"]

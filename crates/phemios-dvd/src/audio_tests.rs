@@ -343,3 +343,37 @@ fn a_decoder_transition_flush_still_preserves_pcm_until_output_acknowledgement()
     assert!(pcm.format().is_ok());
     assert_eq!(pcm.format().unwrap().unwrap().epoch, epoch + 1);
 }
+#[test]
+fn a_transport_stream_may_deliver_audio_two_seconds_before_it_is_due() {
+    let pcm = Pcm::default();
+    pcm.clock(0);
+    pcm.configure(48_000, 0x6, 32).unwrap();
+    let block = vec![0.25; 4_800 * 2];
+    for tenth in 0..20 {
+        pcm.native(&block, 60_000_000 + tenth * 100_000).unwrap();
+    }
+    let format = pcm.format().unwrap().unwrap();
+    // Early delivery is held, not played early.
+    assert_eq!(pcm.read_epoch(format.epoch, &mut [[0.; 8]; 16]).unwrap(), 0);
+}
+#[test]
+fn replacing_a_clip_never_waits_for_audio_nobody_will_read() {
+    let pcm = Pcm::default();
+    pcm.configure(48_000, 0x6, 32).unwrap();
+    pcm.native(&[0.25; 512], 0).unwrap();
+    let draining = pcm.clone();
+    let decoder = std::thread::spawn(move || draining.drain());
+    std::thread::sleep(Duration::from_millis(50));
+    let started = Instant::now();
+    pcm.replacing(true);
+    decoder.join().unwrap().unwrap();
+    // A block decoded just before the stop must not bring the wait back.
+    pcm.native(&[0.5; 512], 0).unwrap();
+    pcm.flush().unwrap();
+    assert!(started.elapsed() < Duration::from_secs(1));
+    pcm.replacing(false);
+    pcm.native(&[0.75; 2], 0).unwrap();
+    let mut frames = [[0.; 8]; 4];
+    assert_eq!(pcm.read(&mut frames).unwrap(), 1);
+    assert_eq!(frames[0][0], 0.75);
+}

@@ -1,6 +1,8 @@
 //! Translate bounded, known error codes without echoing server-controlled text.
 use super::{Value, failure};
 
+const NO_ARTWORK_FOLDER: &str = "Aucun emplacement pour ce visuel : les albums de cet artiste n’ont pas de dossier commun et son ID MusicBrainz est absent.";
+
 pub(super) fn busy_failure(status: u16, code: Option<&str>) -> Option<&'static str> {
     if !matches!(status, 429 | 503) {
         return None;
@@ -108,12 +110,24 @@ pub(super) fn request_failure(
         return "Les journaux EAC ou leurs fichiers ne sont plus accessibles. Actualisez l’album."
             .into();
     }
+    if path == "/api/admin/v1/artist-artwork" {
+        match code {
+            Some("artwork_exists") => {
+                return "Un visuel est déjà enregistré. Actualisez le diagnostic.".into();
+            }
+            Some("artist_folder_unavailable") => return NO_ARTWORK_FOLDER.into(),
+            Some("artwork_storage") => {
+                return "Aède n’a pas pu enregistrer l’image et son attribution.".into();
+            }
+            _ => {}
+        }
+    }
     if path == "/api/admin/v1/label-logo" {
         match code {
             Some("artwork_candidate_expired") => return "Cet aperçu a expiré. Relancez la recherche.".into(),
             Some("artwork_provider_failed") => return "La recherche de visuels n’a pas abouti. Vérifiez les sources externes ou réessayez.".into(),
             Some("artwork_exists") => return "Un visuel est déjà enregistré. Actualisez le diagnostic.".into(),
-            Some("artist_folder_unavailable") => return "Le dossier de l’artiste est indisponible. Vérifiez les dossiers de la bibliothèque.".into(),
+            Some("artist_folder_unavailable") => return NO_ARTWORK_FOLDER.into(),
             Some("artwork_storage") => return "Aède n’a pas pu enregistrer l’image et son attribution.".into(),
             Some("label_logo_invalid_image") => {
                 return "Choisissez une image PNG ou JPEG de 1 Mio maximum.".into();
@@ -149,6 +163,22 @@ pub(super) fn request_failure(
     if path.starts_with("/api/admin/v1/file-tags/") && code == Some("file_tags_refused") {
         return "Modification des tags refusée. Rechargez les fichiers et vérifiez les champs, les formats et leur accès en écriture ; les originaux sont conservés.".into();
     }
+    if path == "/api/admin/v1/library-tools/acoustid" {
+        match code {
+            Some("acoustid_key_required") => return "Le moteur Aède utilisé n’a pas de clé d’application AcoustID. Mettez à jour le moteur local ou vérifiez la configuration du serveur Aède.".into(),
+            Some("acoustid_user_key_required") => return "Ajoutez votre clé utilisateur AcoustID dans Préférences → Sources externes (ou sur le serveur Aède utilisé).".into(),
+            Some("acoustid_key_refused") => return "AcoustID a refusé la clé d’application du moteur Aède utilisé. Aucune de ces pistes n’a été ajoutée.".into(),
+            Some("acoustid_user_key_refused") => return "AcoustID a refusé votre clé utilisateur. Vérifiez-la, puis réessayez. Aucune de ces pistes n’a été ajoutée.".into(),
+            Some("acoustid_fpcalc_required") => return "Installez Chromaprint (fpcalc) sur la machine qui exécute Aède pour calculer l’empreinte sonore.".into(),
+            Some("acoustid_refused") => return "AcoustID a refusé ces pistes. Aucune n’a été ajoutée.".into(),
+            Some("acoustid_rate_limited") => return "AcoustID demande d’attendre avant d’envoyer d’autres pistes. Réessayez plus tard.".into(),
+            Some("acoustid_unavailable" | "acoustid_response") => return "AcoustID n’a pas confirmé la réception. Ces pistes restent proposées et peuvent être renvoyées plus tard.".into(),
+            Some("acoustid_ledger_unavailable") => return "Le registre des envois AcoustID est illisible. Rien n’a été envoyé et le registre est conservé.".into(),
+            Some("acoustid_ledger_not_saved") => return "AcoustID a reçu les pistes, mais Aède n’a pas pu l’enregistrer. Elles peuvent encore être proposées.".into(),
+            Some("maintenance_filtered_account") => return "Cette opération demande un administrateur sans filtrage de la bibliothèque.".into(),
+            _ => {},
+        }
+    }
     if path.starts_with("/api/admin/v1/library-tools/") || path == "/api/me/v1/backup" {
         match code {
             Some("integrity_unavailable") => return "Les références d’intégrité sont illisibles ou indisponibles. Actualisez le rapport et consultez le diagnostic ; aucune référence ne doit être remplacée.".into(),
@@ -156,6 +186,7 @@ pub(super) fn request_failure(
             Some("integrity_filtered_account" | "maintenance_filtered_account") => return "Cette opération demande un administrateur sans filtrage de la bibliothèque.".into(),
             Some("credit_artist_mbid_invalid") => return "Identifiant MusicBrainz invalide : indiquez un UUID ou le lien MusicBrainz d’un artiste, ou laissez ce champ vide.".into(),
             Some("library_tools_changed" | "account_backup_changed") => return "Les données ont changé. Actualisez puis vérifiez de nouveau l’aperçu avant de confirmer.".into(),
+            Some("disc_names_unsupported") => return "Cet album ne vient pas d’un disque. Modifiez les tags de ses fichiers.".into(),
             Some("library_restore_busy") => return "Arrêtez la lecture et les tâches Aède en cours avant de restaurer la bibliothèque.".into(),
             Some("library_tools_unavailable" | "account_backup_unavailable") => return "Aède ne peut pas lire ou enregistrer ces données. Consultez le diagnostic ; les données existantes doivent être préservées.".into(),
             Some("library_tools_refused" | "account_backup_refused") => return "Opération refusée par Aède. Vérifiez le format du document, les identités et les champs renseignés.".into(),

@@ -131,6 +131,7 @@ impl Catalogue {
             SourceKind::Disc => Kind::Disc,
             SourceKind::Iso => Kind::Iso,
             SourceKind::Folder => Kind::Folder,
+            SourceKind::Bluray => Kind::Bluray,
         };
         if let Some(entry) = self.entries.iter().find(|row| {
             row.kind == kind
@@ -142,9 +143,12 @@ impl Catalogue {
             return Ok(entry.id.clone());
         }
 
-        // Match CD's one retained image: choosing another file replaces only the previous file choice.
+        // Match CD's one retained image: choosing another file replaces only the previous file
+        // choice of the same view. DVD and Blu-ray keep their own.
         if !matches!(kind, Kind::Disc) {
-            self.entries.retain(|row| matches!(row.kind, Kind::Disc));
+            let bluray = kind == Kind::Bluray;
+            self.entries
+                .retain(|row| row.kind == Kind::Disc || (row.kind == Kind::Bluray) != bluray);
         }
         if self.entries.len() >= 33 {
             return Err("Trop de sources optiques.".into());
@@ -162,13 +166,13 @@ impl Catalogue {
     }
     pub fn get(&self, owner: &str, id: &str) -> Result<Entry, String> {
         if self.owner != owner {
-            return Err("La sélection DVD a changé.".into());
+            return Err("La sélection du disque a changé.".into());
         }
         self.entries
             .iter()
             .find(|row| row.id == id)
             .cloned()
-            .ok_or_else(|| "La sélection DVD a changé.".into())
+            .ok_or_else(|| "La sélection du disque a changé.".into())
     }
     pub fn forget(&mut self, owner: &str, path: &std::path::Path) {
         if self.owner == owner {

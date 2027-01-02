@@ -1,3 +1,4 @@
+import { missingAlbumArtist } from "../library/album-credit";
 import { FlacResults } from "../components/FlacResults";
 import { useViewSession } from "../navigation/ViewSession";
 import { createToolPreferences } from "../library/tool-preferences";
@@ -258,8 +259,18 @@ export function AnalysisPage(props: { query: string }) {
                                         >
                                           {row.title}
                                         </a>
-                                        <small title={row.artist ?? t("Artistes divers")}>
-                                          {row.artist ?? t("Artistes divers")}
+                                        <small
+                                          title={
+                                            row.artist ??
+                                            (row.compilation === undefined
+                                              ? "—"
+                                              : missingAlbumArtist(row))
+                                          }
+                                        >
+                                          {row.artist ??
+                                            (row.compilation === undefined
+                                              ? "—"
+                                              : missingAlbumArtist(row))}
                                         </small>
                                       </div>
                                     </div>

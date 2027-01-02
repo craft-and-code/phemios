@@ -1094,6 +1094,14 @@ export async function listenForMediaKeys(callback: (action: MediaKey) => void): 
   return true;
 }
 
+/** The macOS video window sends its keys and bar input here; other hosts have neither. */
+export async function listenForDvdControls(callback: (input: unknown) => void): Promise<void> {
+  if (!(await getRuntimeInfo()).capabilities?.includes("dvd_window_controls_v1")) return;
+  const channel = new Channel<unknown>();
+  channel.onmessage = callback;
+  await nativeCall<void>("dvd_controls", { channel });
+}
+
 export const publishMediaKeys = (title: string | null, playing: boolean, canResume = false) =>
   nativeCall<void>("media_keys_update", { title, playing, canResume });
 
