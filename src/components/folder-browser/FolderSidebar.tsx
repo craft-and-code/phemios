@@ -15,13 +15,14 @@ export function FolderSidebar(props: {
         {(root) => (
           <button
             type="button"
+            title={root.name}
             aria-current={
               props.state.page()?.location.rootId === root.rootId ? "location" : undefined
             }
             onClick={() => props.state.navigate(root)}
           >
             <Icon name="folder" />
-            {root.name}
+            <span>{root.name}</span>
           </button>
         )}
       </For>
@@ -31,9 +32,9 @@ export function FolderSidebar(props: {
         fallback={<p class="muted">{t("Épinglez un dossier pour le retrouver ici.")}</p>}
       >
         {(item) => (
-          <button type="button" onClick={() => props.state.navigate(item)}>
+          <button type="button" title={item.name} onClick={() => props.state.navigate(item)}>
             <Icon name="star" />
-            {item.name}
+            <span>{item.name}</span>
           </button>
         )}
       </For>

@@ -2,6 +2,7 @@ import { createRoot, createSignal } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { requestAede } from "../platform/desktop";
 import { announceSetting, createSavedSettings, parseAccountSettings } from "./saved-settings";
+import { createFreshStatus } from "./fresh-status";
 import { accountNameKey } from "./account-preference-keys";
 import type { AccountSession } from "./server";
 import type { SourceId } from "./sources";
@@ -40,6 +41,27 @@ const account = (id: string): AccountSession => ({
 const settle = async () => {
   for (let index = 0; index < 12; index++) await Promise.resolve();
 };
+it("announces the first device save in a reopened view even when its wording repeats", () => {
+  const { settings, dispose } = createRoot((dispose) => ({
+    settings: createSavedSettings(
+      () => undefined,
+      () => "local",
+    ),
+    dispose,
+  }));
+  try {
+    announceSetting("phemios.duration", "true");
+    const previousMessage = settings.status();
+    expect(previousMessage).toBe("Préférences enregistrées sur cet appareil.");
+    const fresh = createFreshStatus(settings.status);
+    expect(fresh()).toBe("");
+    announceSetting("phemios.duration", "false");
+    expect(fresh()).toBe(previousMessage);
+  } finally {
+    dispose();
+  }
+});
+
 it("refuses malformed account settings and excludes credentials from the projection", () => {
   expect(
     parseAccountSettings({ values: { "phemios.duration": true, password: "excluded" } }),

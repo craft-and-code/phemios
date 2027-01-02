@@ -89,8 +89,9 @@ export function createSavedSettings(
 ) {
   const [ready, setReady] = createSignal(false);
   const [reloadRevision, setReloadRevision] = createSignal(0);
-  const [error, setError] = createSignal(""),
-    [status, setStatus] = createSignal("");
+  const [error, setError] = createSignal("");
+  // A new save can publish the same message before and after a view is reopened.
+  const [status, setStatus] = createSignal("", { equals: false });
   const [nameRevision, setNameRevision] = createSignal(0);
   const refreshName = () => setNameRevision((revision) => revision + 1);
   let hydration: Promise<void> = Promise.resolve();

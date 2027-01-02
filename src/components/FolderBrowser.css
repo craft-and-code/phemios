@@ -98,6 +98,13 @@
   color: inherit;
   cursor: pointer;
 }
+.folder-browser-sidebar button > svg {
+  flex: none;
+}
+.folder-browser-sidebar button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .folder-browser-sidebar button[aria-current] {
   background: var(--surface);
   border-color: var(--accent);

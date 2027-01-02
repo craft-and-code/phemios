@@ -620,3 +620,45 @@ export const TextFramesFillTheSameSpace: Story = {
     canvasElement.dataset.textFramesChecked = "passed";
   },
 };
+
+const longRootName = "COLLECTION_MUSICALE_FICTIVE_2026".repeat(3);
+const longRoots = demoRoots.map((root, index) => (index ? root : { ...root, name: longRootName }));
+const demoLongRootProvider = demoProvider(0);
+const longRootProvider: typeof demoLongRootProvider = {
+  ...demoLongRootProvider,
+  async list(...args) {
+    const page = await demoLongRootProvider.list(...args);
+    const root = longRoots.find(
+      ({ id, rootId }) => id === page.location.id && rootId === page.location.rootId,
+    );
+    return root ? { ...page, location: { ...page.location, name: root.name } } : page;
+  },
+};
+/** Unbroken root and pinned folder names stay inside their framed sidebar buttons. */
+export const LongRootName: Story = {
+  render: () => (
+    <div style={{ width: "100%", "max-width": "1000px" }}>
+      <FolderBrowser roots={longRoots} provider={longRootProvider} scope="long-root" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await c.findByRole("option", { name: /Aurora/ });
+    await userEvent.click(c.getByRole("button", { name: "Favori" }));
+    const sidebar = canvasElement.querySelector<HTMLElement>(".folder-browser-sidebar")!;
+    const buttons = within(sidebar).getAllByRole("button", { name: longRootName });
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      const label = button.querySelector("span")!;
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      expect(button).toHaveAttribute("title", longRootName);
+      expect(range.getClientRects().length).toBeGreaterThan(1);
+      expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
+        button.getBoundingClientRect().right,
+      );
+    }
+    expect(sidebar.scrollWidth).toBeLessThanOrEqual(sidebar.clientWidth);
+    canvasElement.dataset.longRootChecked = "passed";
+  },
+};

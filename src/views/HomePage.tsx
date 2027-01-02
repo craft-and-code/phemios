@@ -32,6 +32,7 @@ import {
   interfaceProfileIdentity,
   interfaceProfileOwner,
 } from "../library/account-preferences";
+import { createFreshStatus } from "../library/fresh-status";
 import { announceSetting } from "../library/saved-settings";
 import { sourceLabel } from "../library/sources";
 import { locale, t } from "../i18n";
@@ -85,6 +86,7 @@ function ConnectedHomePage(
   props: HomePageProps & { account: ReturnType<typeof createAccountConnection> },
 ) {
   const library = useLibrary();
+  const saved = createFreshStatus(library.savedSettings.status);
   const account = props.account;
   const albumTools = createToolPreferences();
   const releaseArtwork = library.waitForHomeArtwork();
@@ -706,7 +708,7 @@ function ConnectedHomePage(
         ]
           .filter(Boolean)
           .join(" · ")}
-        message={library.savedSettings.status()}
+        message={saved()}
         onLayoutChange={(layout) => {
           profile.update((value) => ({ ...value, layout }));
         }}
