@@ -3972,7 +3972,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "phemios"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aede-devices",
  "cc",
@@ -3995,7 +3995,7 @@ dependencies = [
 
 [[package]]
 name = "phemios-cd"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aede-audio",
  "cd-da-reader",
@@ -4004,7 +4004,7 @@ dependencies = [
 
 [[package]]
 name = "phemios-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aede-audio",
  "aede-autoeq",
@@ -4029,7 +4029,7 @@ dependencies = [
 
 [[package]]
 name = "phemios-dvd"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "aede-audio",
  "libloading",
@@ -4040,7 +4040,7 @@ dependencies = [
 
 [[package]]
 name = "phemios-dvd-reader"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "cc",
  "phemios-dvd",
@@ -4051,14 +4051,14 @@ dependencies = [
 
 [[package]]
 name = "phemios-glib-regression"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "glib 0.18.5",
 ]
 
 [[package]]
 name = "phemios-transfer"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "bytes",
  "futures",
