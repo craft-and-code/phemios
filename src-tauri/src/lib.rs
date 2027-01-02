@@ -93,10 +93,16 @@ pub fn run() -> Result<(), tauri::Error> {
                 && let Some(token) = window.state::<dvd::Dvd>().token()
             {
                 api.prevent_close();
-                let dvd=window.state::<dvd::Dvd>().inner().clone();
-                let player=window.state::<std::sync::Arc<phemios_core::playback::Player>>().inner().clone();
-                let window=window.clone();
-                tauri::async_runtime::spawn_blocking(move || { let _=dvd.close(&token,&player); let _=window.close(); });
+                let dvd = window.state::<dvd::Dvd>().inner().clone();
+                let player = window
+                    .state::<std::sync::Arc<phemios_core::playback::Player>>()
+                    .inner()
+                    .clone();
+                let window = window.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    let _ = dvd.close(&token, &player);
+                    let _ = window.close();
+                });
                 return;
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
@@ -124,62 +130,95 @@ pub fn run() -> Result<(), tauri::Error> {
                 main.on_new_window(move |url, features| {
                     use tauri::webview::NewWindowResponse;
                     if let Some(key) = url.as_str().strip_prefix("about:blank#phemios-mtv-") {
-                        let Ok(label) = mtv::window_label(key) else { return NewWindowResponse::Deny; };
-                        if handle.get_webview_window(&label).is_some() { return NewWindowResponse::Deny; }
+                        let Ok(label) = mtv::window_label(key) else {
+                            return NewWindowResponse::Deny;
+                        };
+                        if handle.get_webview_window(&label).is_some() {
+                            return NewWindowResponse::Deny;
+                        }
                         let permitted = url.clone();
-                        let mut initial = url.clone(); initial.set_fragment(None);
+                        let mut initial = url.clone();
+                        initial.set_fragment(None);
                         let player = handle.state::<mtv::Player>().0.clone();
-                        let Ok(audio) = media_audio::bootstrap() else { return NewWindowResponse::Deny; };
-                        let result = tauri::WebviewWindowBuilder::new(&handle, label, tauri::WebviewUrl::External(initial))
-                            .window_features(features)
-                            .initialization_script_for_all_frames(audio)
-                            .title("Phémios · MTV")
-                            .inner_size(960.0, 640.0)
-                            .min_inner_size(480.0, 360.0)
-                            .decorations(true)
-                            .resizable(true)
-                            .focused(true)
-                            .on_navigation(move |url| {
-                                let Ok(held) = player.lock() else { return false; };
-                                mtv::navigation_allowed(url, &permitted, held.as_ref().map(|page| page.url()))
-                            })
-                            .build();
-                        return match result { Ok(window) => NewWindowResponse::Create { window }, Err(_) => NewWindowResponse::Deny };
+                        let Ok(audio) = media_audio::bootstrap() else {
+                            return NewWindowResponse::Deny;
+                        };
+                        let result = tauri::WebviewWindowBuilder::new(
+                            &handle,
+                            label,
+                            tauri::WebviewUrl::External(initial),
+                        )
+                        .window_features(features)
+                        .initialization_script_for_all_frames(audio)
+                        .title("Phémios · MTV")
+                        .inner_size(960.0, 640.0)
+                        .min_inner_size(480.0, 360.0)
+                        .decorations(true)
+                        .resizable(true)
+                        .focused(true)
+                        .on_navigation(move |url| {
+                            let Ok(held) = player.lock() else {
+                                return false;
+                            };
+                            mtv::navigation_allowed(
+                                url,
+                                &permitted,
+                                held.as_ref().map(|page| page.url()),
+                            )
+                        })
+                        .build();
+                        return match result {
+                            Ok(window) => NewWindowResponse::Create { window },
+                            Err(_) => NewWindowResponse::Deny,
+                        };
                     }
                     #[cfg(not(target_os = "macos"))]
                     return NewWindowResponse::Allow;
                     #[cfg(target_os = "macos")]
                     {
-                    let Some(key) = url.as_str().strip_prefix("about:blank#phemios-television-") else {
-                        return NewWindowResponse::Allow;
-                    };
-                    let Ok(label) = presentation::television_label(key) else { return NewWindowResponse::Deny; };
-                    if handle.get_webview_window(&label).is_some() { return NewWindowResponse::Deny; }
-                    let permitted = url.clone();
-                    let mut initial = url.clone();
-                    initial.set_fragment(None);
-                    let result = tauri::WebviewWindowBuilder::new(
-                        &handle,
-                        label,
-                        tauri::WebviewUrl::External(initial),
-                    )
-                    .window_features(features)
-                    .title(language::text("Phémios · Lecture TV", "Phémios · TV playback"))
-                    .inner_size(1280.0, 720.0)
-                    .decorations(false)
-                    .resizable(false)
-                    .skip_taskbar(true)
-                    .focused(false)
-                    .focusable(false)
-                    .always_on_bottom(true)
-                    // The TV renderer must keep drawing while the independent Mac window covers it.
-                    .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
-                    .on_navigation(move |url| url.as_str() == "about:blank" || url == &permitted)
-                    .build();
-                    match result {
-                        Ok(window) => NewWindowResponse::Create { window },
-                        Err(_) => NewWindowResponse::Deny,
-                    }
+                        let Some(key) =
+                            url.as_str().strip_prefix("about:blank#phemios-television-")
+                        else {
+                            return NewWindowResponse::Allow;
+                        };
+                        let Ok(label) = presentation::television_label(key) else {
+                            return NewWindowResponse::Deny;
+                        };
+                        if handle.get_webview_window(&label).is_some() {
+                            return NewWindowResponse::Deny;
+                        }
+                        let permitted = url.clone();
+                        let mut initial = url.clone();
+                        initial.set_fragment(None);
+                        let result = tauri::WebviewWindowBuilder::new(
+                            &handle,
+                            label,
+                            tauri::WebviewUrl::External(initial),
+                        )
+                        .window_features(features)
+                        .title(language::text(
+                            "Phémios · Lecture TV",
+                            "Phémios · TV playback",
+                        ))
+                        .inner_size(1280.0, 720.0)
+                        .decorations(false)
+                        .resizable(false)
+                        .skip_taskbar(true)
+                        .focused(false)
+                        .focusable(false)
+                        .always_on_bottom(true)
+                        // The TV renderer must keep drawing while the independent Mac window covers it.
+                        .background_throttling(
+                            tauri::utils::config::BackgroundThrottlingPolicy::Disabled,
+                        )
+                        .on_navigation(move |url| {
+                            url.as_str() == "about:blank" || url == &permitted
+                        })
+                        .build();
+                        match result {
+                            Ok(window) => NewWindowResponse::Create { window },
+                            Err(_) => NewWindowResponse::Deny,
+                        }
                     }
                 })
             };
@@ -191,16 +230,27 @@ pub fn run() -> Result<(), tauri::Error> {
             media_keys::install();
             #[cfg(target_os = "macos")]
             app.manage(presentation::Sharing::default());
-            let secret_storage = std::sync::Arc::new(phemios_core::secret_storage::Codec::new(std::sync::Arc::new(secret_storage::NativeKeys::new(app.path().app_data_dir()?))));
+            let secret_storage = std::sync::Arc::new(phemios_core::secret_storage::Codec::new(
+                std::sync::Arc::new(secret_storage::NativeKeys::new(app.path().app_data_dir()?)),
+            ));
             #[cfg(target_os = "macos")]
-            app.manage(std::sync::Arc::new(airplay_routes::Routing::new(app.path().app_data_dir()?.join("private"),secret_storage.clone())));
-            app.manage(std::sync::Arc::new(listenbrainz::ListenBrainz(std::sync::Mutex::new(
-                phemios_core::listenbrainz::Store::new(app.path().app_data_dir()?.join("private")).with_secret_storage(secret_storage.clone()),
-            ))));
+            app.manage(std::sync::Arc::new(airplay_routes::Routing::new(
+                app.path().app_data_dir()?.join("private"),
+                secret_storage.clone(),
+            )));
+            app.manage(std::sync::Arc::new(listenbrainz::ListenBrainz(
+                std::sync::Mutex::new(
+                    phemios_core::listenbrainz::Store::new(
+                        app.path().app_data_dir()?.join("private"),
+                    )
+                    .with_secret_storage(secret_storage.clone()),
+                ),
+            )));
             app.manage(std::sync::Arc::new(calendar::Calendars(
-                std::sync::Mutex::new(phemios_core::calendar::Store::new(
-                    app.path().app_data_dir()?.join("private"),
-                ).with_secret_storage(secret_storage.clone())),
+                std::sync::Mutex::new(
+                    phemios_core::calendar::Store::new(app.path().app_data_dir()?.join("private"))
+                        .with_secret_storage(secret_storage.clone()),
+                ),
             )));
             app.manage(std::sync::Arc::new(alarms::Alarms(std::sync::Mutex::new(
                 phemios_core::os_alarms::Store::new(app.path().app_data_dir()?.join("private")),
@@ -228,7 +278,8 @@ pub fn run() -> Result<(), tauri::Error> {
                     phemios_core::local::Engine::new(
                         app.path().app_data_dir()?.join("local-engine"),
                         executable,
-                    ).with_secret_storage(secret_storage.clone()),
+                    )
+                    .with_secret_storage(secret_storage.clone()),
                 )),
                 local_lifecycle: std::sync::Arc::new(local_lifecycle::Lifecycle::default()),
                 playback_source: std::sync::Arc::new(std::sync::Mutex::new(

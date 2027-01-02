@@ -81,7 +81,8 @@ impl Client {
         if selection.omit_hidden {
             request = request.query("omit_hidden", "true");
         }
-        let mut response = request.config()
+        let mut response = request
+            .config()
             .timeout_global(Some(std::time::Duration::from_secs(3600)))
             .timeout_resolve(Some(std::time::Duration::from_secs(15)))
             .timeout_connect(Some(std::time::Duration::from_secs(15)))
