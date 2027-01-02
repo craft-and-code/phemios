@@ -27,7 +27,7 @@ Keep the provider object stable. Change `scope` whenever account/root authority 
 
 Aède owns watched-root identities, filesystem metadata enumeration, rights, revisions and indexed playback selection for both local and server libraries. Phémios implements the provider through its existing authenticated facade and requests playback through existing Aède track identities. UI sorting, selection and layout stay in Phémios.
 
-Local OS Reveal stays in a narrow native adapter, separate from the shared enumeration provider. It accepts current engine selectors and rechecks local configured roots. Server paths are never treated as client-local paths. Aède contains no UI or Finder-specific code; playback resolution reuses its catalogue index.
+The Track page offers Reveal in its header actions. Track lists keep their existing controls and the path in the Track details stays selectable text. Integrity and duplicate reports can reveal a file from its existing path label when the report has a current local track reference. Both actions use the bundled Aède to resolve the track reference to a file selector on demand. The native adapter rechecks the current session, configured library roots and regular file before handing the selector's target to the system file browser. Remote tracks and restricted sessions leave paths as text. Aède owns the catalogue lookup, and Phémios owns the native handoff.
 
 ## Verification
 

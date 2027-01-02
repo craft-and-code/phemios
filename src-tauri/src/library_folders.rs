@@ -11,7 +11,7 @@ pub(crate) async fn library_folder_action(
     state: State<'_, Aede>,
 ) -> Result<(), String> {
     aede::bridge(version)?;
-    if source != "local" || !matches!(action.as_str(), "open" | "reveal") {
+    if source != "local" || !matches!(action.as_str(), "open" | "reveal" | "reveal-file") {
         return Err("Cette action système nécessite un fichier de la bibliothèque locale.".into());
     }
     let owner = state.owner(phemios_core::federation::Source::Local);
@@ -32,7 +32,8 @@ pub(crate) async fn library_folder_action(
         phemios_core::library_files::request(
             &client,
             &id,
-            action == "reveal",
+            action != "open",
+            action == "reveal-file",
             || {
                 engine
                     .lock()

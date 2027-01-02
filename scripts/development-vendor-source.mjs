@@ -33,17 +33,49 @@ export async function localDevelopmentPackages(root, metadata) {
   const source = await realpath(resolve(root, directory));
   if (reviewed) validateSource(source, reviewed);
   const allowed = new Set();
-  const owned = new Set(["aede-audio", "aede-autoeq", "aede-dsp", "aede-presets"]);
+  // The audio SDK uses integrity even without the device controller.
+  const owned = new Set([
+    "aede-audio",
+    "aede-autoeq",
+    "aede-dsp",
+    "aede-integrity",
+    "aede-presets",
+  ]);
+  // Only the device controller brings in aede-core and its shared library crates.
   if (names.includes("aede-devices"))
     for (const name of [
-      "aede-devices",
-      "aede-core",
-      "aede-moods",
       "aede-accounts",
       "aede-annotations",
+      "aede-artwork",
+      "aede-backup",
+      "aede-browse",
+      "aede-catalogue",
       "aede-collections",
+      "aede-contents",
+      "aede-copy",
+      "aede-core",
+      "aede-db",
+      "aede-devices",
+      "aede-discovery",
+      "aede-doctor",
+      "aede-file-edit",
+      "aede-fingerprint",
       "aede-history",
+      "aede-http-range",
+      "aede-identity",
+      "aede-metadata",
+      "aede-moods",
+      "aede-physical",
+      "aede-playlists",
+      "aede-preferences",
+      "aede-process",
       "aede-query",
+      "aede-reconciliation",
+      "aede-reset",
+      "aede-roots",
+      "aede-rules",
+      "aede-sources",
+      "aede-stats",
     ])
       owned.add(name);
   if (names.includes("aede-mcp")) owned.add("aede-mcp");
@@ -54,7 +86,7 @@ export async function localDevelopmentPackages(root, metadata) {
       location = await realpath(item.manifest_path);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
-      location = resolve(item.manifest_path);
+      continue;
     }
     if (owned.has(item.name) && location === join(source, "crates", item.name, "Cargo.toml")) {
       allowed.add(item.id);

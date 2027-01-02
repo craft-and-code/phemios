@@ -3,12 +3,14 @@ import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "sol
 import { useLibrary } from "../library/context";
 import { createDiagnosticRead } from "../library/diagnostic-read";
 import {
+  type IntegrityFile,
   integrityRoot,
   parseIntegrityPage,
   parseDuplicatePage,
   type IntegrityMode,
   type DuplicateKind,
 } from "../library/file-integrity";
+import { FilePath } from "../components/FilePath";
 import { FileIntegrityView, DuplicateFilesView } from "../components/FileIntegrityView";
 import { RefreshButton } from "../components/RefreshButton";
 import { Feedback } from "../components/Feedback";
@@ -119,6 +121,7 @@ export function FileIntegrity(props: { duplicates?: boolean }) {
       if (alive && ticket === epoch) setPending(false);
     }
   }
+  const path = (file: IntegrityFile) => <FilePath path={file.path} reference={file.reference} />;
   const refresh = () => (
     <RefreshButton
       identity={library.session()}
@@ -154,6 +157,7 @@ export function FileIntegrity(props: { duplicates?: boolean }) {
         fallback={
           <FileIntegrityView
             page={read.current()?.integrity}
+            filePath={path}
             status={status()}
             audio={audio()}
             busy={pending() || !!active() || read.pending()}
@@ -173,6 +177,7 @@ export function FileIntegrity(props: { duplicates?: boolean }) {
       >
         <DuplicateFilesView
           page={read.current()?.duplicates}
+          filePath={path}
           kind={kind()}
           busy={read.pending()}
           refresh={refresh()}

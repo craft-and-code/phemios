@@ -13,6 +13,7 @@ import { TrackVersionsView } from "../components/CatalogueRelations";
 import { CreditEnrichment } from "../components/CreditEnrichment";
 import { CatalogueProvenance, TrackIdentification } from "../components/CatalogueEvidence";
 import { TrackCreditsView } from "../components/TrackCreditsView";
+import { TrackFileAction } from "../components/TrackFileAction";
 import { DsdSourceFacts } from "../components/DsdSourceFacts";
 import { Feedback } from "../components/Feedback";
 import { createCatalogueEntity } from "../library/demand-catalogue";
@@ -144,6 +145,7 @@ export function TrackPage(props: {
               actions={
                 <>
                   <RelationsEntry reference={props.reference} buttonStyle />
+                  <TrackFileAction reference={props.reference} />
                   <TrackDiscovery
                     reference={props.reference}
                     title={row().title}

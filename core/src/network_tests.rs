@@ -1067,6 +1067,14 @@ fn folder_permission_denial_is_not_reported_as_an_account_login_failure() {
 }
 
 #[test]
+fn a_missing_library_file_suggests_checking_the_disk_and_scanning() {
+    let detail = serde_json::json!({"error":{"code":"library_file_missing","message":"untrusted"}});
+    let message = errors::request_failure(404, "GET", "/api/me/v1/folders", false, Some(&detail));
+    assert!(message.contains("actualisez la bibliothèque"), "{message}");
+    assert!(!message.contains("untrusted"));
+}
+
+#[test]
 fn folder_revision_conflict_names_the_required_refresh_for_each_read() {
     let detail = serde_json::json!({"error":{"code":"library_folders","message":"untrusted"}});
     for (path, expected) in [

@@ -21,10 +21,19 @@ name = "aede-annotations"
 version = "0.1.0"
 
 [[package]]
+name = "aede-artwork"
+version = "0.1.0"
+dependencies = [
+ "png 0.18.1",
+ "zune-jpeg",
+]
+
+[[package]]
 name = "aede-audio"
 version = "0.8.0"
 dependencies = [
  "aede-dsp",
+ "aede-integrity",
  "aede-presets",
  "alsa 0.11.0",
  "ape-decoder",
@@ -55,6 +64,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "aede-backup"
+version = "0.1.0"
+dependencies = [
+ "aede-copy",
+]
+
+[[package]]
+name = "aede-browse"
+version = "0.1.0"
+dependencies = [
+ "aede-query",
+]
+
+[[package]]
+name = "aede-catalogue"
+version = "0.1.0"
+
+[[package]]
 name = "aede-collections"
 version = "0.1.0"
 dependencies = [
@@ -64,17 +91,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "aede-contents"
+version = "0.1.0"
+dependencies = [
+ "aede-query",
+]
+
+[[package]]
+name = "aede-copy"
+version = "0.1.0"
+dependencies = [
+ "aede-query",
+ "same-file",
+]
+
+[[package]]
 name = "aede-core"
 version = "0.8.0"
 dependencies = [
  "aede-accounts",
  "aede-annotations",
+ "aede-artwork",
  "aede-audio",
+ "aede-backup",
+ "aede-browse",
+ "aede-catalogue",
  "aede-collections",
+ "aede-contents",
+ "aede-copy",
+ "aede-db",
+ "aede-discovery",
+ "aede-doctor",
  "aede-dsp",
+ "aede-file-edit",
+ "aede-fingerprint",
  "aede-history",
+ "aede-identity",
+ "aede-integrity",
+ "aede-metadata",
  "aede-moods",
+ "aede-physical",
+ "aede-playlists",
+ "aede-preferences",
+ "aede-process",
  "aede-query",
+ "aede-reconciliation",
+ "aede-reset",
+ "aede-roots",
+ "aede-rules",
+ "aede-sources",
+ "aede-stats",
  "flaccompagnon-core",
  "hadris-iso",
  "hadris-udf",
@@ -86,7 +152,13 @@ dependencies = [
  "serde",
  "serde_json",
  "symphonia",
- "zune-jpeg",
+]
+
+[[package]]
+name = "aede-db"
+version = "0.1.0"
+dependencies = [
+ "aede-copy",
 ]
 
 [[package]]
@@ -94,6 +166,7 @@ name = "aede-devices"
 version = "0.8.0"
 dependencies = [
  "aede-core",
+ "aede-http-range",
  "hyper",
  "num-bigint",
  "plist",
@@ -101,12 +174,23 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
- "sha2",
+ "sha2 0.10.9",
  "srp",
  "subtle",
  "tokio",
  "tokio-rustls",
 ]
+
+[[package]]
+name = "aede-discovery"
+version = "0.1.0"
+dependencies = [
+ "aede-query",
+]
+
+[[package]]
+name = "aede-doctor"
+version = "0.1.0"
 
 [[package]]
 name = "aede-dsp"
@@ -119,8 +203,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "aede-file-edit"
+version = "0.1.0"
+dependencies = [
+ "sha2 0.11.3",
+ "tempfile",
+]
+
+[[package]]
+name = "aede-fingerprint"
+version = "0.1.0"
+
+[[package]]
 name = "aede-history"
 version = "0.1.0"
+
+[[package]]
+name = "aede-http-range"
+version = "0.1.0"
+dependencies = [
+ "http",
+]
+
+[[package]]
+name = "aede-identity"
+version = "0.1.0"
+
+[[package]]
+name = "aede-integrity"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sha2 0.11.3",
+]
 
 [[package]]
 name = "aede-mcp"
@@ -131,12 +246,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "aede-metadata"
+version = "0.1.0"
+
+[[package]]
 name = "aede-moods"
 version = "0.8.0"
 dependencies = [
  "rustfft",
  "serde",
 ]
+
+[[package]]
+name = "aede-physical"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "aede-playlists"
+version = "0.1.0"
+
+[[package]]
+name = "aede-preferences"
+version = "0.1.0"
 
 [[package]]
 name = "aede-presets"
@@ -147,7 +281,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "aede-process"
+version = "0.1.0"
+
+[[package]]
 name = "aede-query"
+version = "0.1.0"
+
+[[package]]
+name = "aede-reconciliation"
+version = "0.1.0"
+
+[[package]]
+name = "aede-reset"
+version = "0.1.0"
+dependencies = [
+ "same-file",
+]
+
+[[package]]
+name = "aede-roots"
+version = "0.1.0"
+dependencies = [
+ "same-file",
+]
+
+[[package]]
+name = "aede-rules"
+version = "0.1.0"
+
+[[package]]
+name = "aede-sources"
+version = "0.1.0"
+
+[[package]]
+name = "aede-stats"
 version = "0.1.0"
 
 [[package]]
@@ -1215,7 +1383,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1435,7 +1603,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1882,7 +2050,7 @@ dependencies = [
  "gobject-sys 0.21.5",
  "libc",
  "system-deps 7.0.8",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3201,7 +3369,7 @@ dependencies = [
  "png 0.18.1",
  "serde",
  "thiserror 2.0.21",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3370,7 +3538,7 @@ version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "680998035259dcfcafe653688bf2aa6d3e2dc05e98be6ab46afb089dc84f1df8"
 dependencies = [
- "proc-macro-crate 1.3.1",
+ "proc-macro-crate 3.5.0",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -3395,7 +3563,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4399,7 +4567,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4784,6 +4952,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha2"
+version = "0.11.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.1",
+ "digest 0.11.3",
+]
+
+[[package]]
 name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4846,7 +5025,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5440,7 +5619,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "sha2",
+ "sha2 0.10.9",
  "syn 2.0.119",
  "tauri-utils",
  "thiserror 2.0.21",
@@ -5632,7 +5811,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5982,7 +6161,7 @@ dependencies = [
  "png 0.18.1",
  "serde",
  "thiserror 2.0.21",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6039,7 +6218,7 @@ checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
 dependencies = [
  "memoffset",
  "tempfile",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6431,7 +6610,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6452,7 +6631,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-quartz-core",
  "raw-window-handle",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
  "windows-version",
 ]
 
@@ -6831,7 +7010,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6876,7 +7055,7 @@ dependencies = [
  "once_cell",
  "percent-encoding",
  "raw-window-handle",
- "sha2",
+ "sha2 0.10.9",
  "soup3",
  "tao-macros",
  "thiserror 2.0.21",

@@ -168,6 +168,10 @@ pub(super) fn request_failure(
     }
     if method == "GET" && matches!(path, "/api/me/v1/folders" | "/api/me/v1/folders/content") {
         match (status, code) {
+            (404, Some("library_file_missing")) => {
+                return "Ce fichier n’est plus à cet emplacement. Vérifiez le disque, puis actualisez la bibliothèque."
+                    .into();
+            }
             (403, Some("library_folder_denied")) => {
                 return "Accès au dossier ou au fichier refusé. Vérifiez ses droits d’accès."
                     .into();

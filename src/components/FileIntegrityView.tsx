@@ -1,5 +1,6 @@
 import { createRenderEffect, For, Show, type JSX } from "solid-js";
 import { CheckboxRow } from "../../packages/ui/CheckboxRow";
+import { FilePathView } from "./FilePathView";
 import { ActionButton } from "./ActionButton";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { Pagination } from "./Pagination";
@@ -15,14 +16,19 @@ import {
 } from "../library/file-integrity";
 import "./FileIntegrity.css";
 const date = (n: number) => new Date(n * 1000).toLocaleString(locale());
-function FileEvidence(props: { file: IntegrityFile; kind?: DuplicateKind }) {
+type FilePathSlot = ((file: IntegrityFile) => JSX.Element) | undefined;
+function FileEvidence(props: {
+  file: IntegrityFile;
+  kind?: DuplicateKind;
+  filePath: FilePathSlot;
+}) {
   return (
     <div class="file-evidence">
       <div>
         <Show when={props.file.reference} fallback={<strong>{props.file.title}</strong>}>
           {(ref) => <a href={musicEntityLink(ref())}>{props.file.title}</a>}
         </Show>
-        <code>{props.file.path}</code>
+        {props.filePath?.(props.file) ?? <FilePathView path={props.file.path} />}
       </div>
       <div class="file-evidence-state">
         <Show
@@ -68,6 +74,8 @@ function FileEvidence(props: { file: IntegrityFile; kind?: DuplicateKind }) {
 /** Engine-owned dated evidence, never a browser-generated integrity verdict. */
 export function FileIntegrityView(props: {
   page?: IntegrityPage | undefined;
+  /** The host adds the system action; without it the path is plain text. */
+  filePath?: FilePathSlot;
   status: string;
   audio: boolean;
   busy: boolean;
@@ -190,7 +198,7 @@ export function FileIntegrityView(props: {
                 <For each={page().items}>
                   {(file) => (
                     <li>
-                      <FileEvidence file={file} />
+                      <FileEvidence file={file} filePath={props.filePath} />
                     </li>
                   )}
                 </For>
@@ -214,6 +222,7 @@ export function FileIntegrityView(props: {
 }
 export function DuplicateFilesView(props: {
   page?: DuplicatePage | undefined;
+  filePath?: FilePathSlot;
   kind: DuplicateKind;
   busy: boolean;
   refresh: JSX.Element;
@@ -264,7 +273,7 @@ export function DuplicateFilesView(props: {
                     <For each={group.items}>
                       {(file) => (
                         <li>
-                          <FileEvidence file={file} kind={props.kind} />
+                          <FileEvidence file={file} kind={props.kind} filePath={props.filePath} />
                         </li>
                       )}
                     </For>
