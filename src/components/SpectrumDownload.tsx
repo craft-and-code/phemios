@@ -20,7 +20,7 @@ export function SpectrumDownload(props: { reference: string }) {
       const path = await downloadSpectrumAede(held.reference);
       if (scope() !== held) return false;
       setFailed(false);
-      setMessage(t("Spectre téléchargé : {0}", path));
+      setMessage(t("Spectrogramme téléchargé : {0}", path));
       return true;
     } catch (error) {
       if (scope() === held) {
@@ -35,7 +35,7 @@ export function SpectrumDownload(props: { reference: string }) {
       <DownloadButton
         identity={scope()}
         disabled={!scope().session}
-        label={t("Télécharger le spectre")}
+        label={t("Télécharger le spectrogramme")}
         onClick={download}
       />
       <Feedback message={message()} error={failed()} onClose={() => setMessage("")} />

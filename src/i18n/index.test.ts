@@ -106,3 +106,12 @@ it.each([
   expect(translate("fr", message)).toBe(translated);
   expect(translate("en", translated)).toBe(message);
 });
+
+it("calls the generated time-frequency image a spectrogram in both languages", () => {
+  const frequencyDistribution = Object.entries(english).filter((entry) =>
+    entry.some((text) => /\b(?:spectres?|spectrum|spectra)\b/i.test(text)),
+  );
+  // Pink noise really is described by its spectrum; no image label belongs here.
+  expect(frequencyDistribution).toHaveLength(1);
+  expect(frequencyDistribution[0]![0]).toContain("spectre rose");
+});

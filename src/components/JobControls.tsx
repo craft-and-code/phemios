@@ -55,7 +55,7 @@ export function JobControls(props: {
           }
           onClick={() => start("spectrum")}
         >
-          {t("Générer les spectres")}{" "}
+          {t("Générer les spectrogrammes")}{" "}
         </button>
         <Show when={props.reportImport}>
           <div class="job-report-import">{props.reportImport}</div>

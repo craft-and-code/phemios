@@ -306,7 +306,7 @@ Crossfade preference edits now use a dedicated serialized hot-write path. Not-ye
 
 ## Quiet history and stable selection headers
 
-Visible history performs bounded serialized two-second GETs with no resource-loading/Suspense transition after the initial answer. Confirmed rows retain object identity and resolved names while unchanged; inserted visits reuse existing rows. A failed refresh retains the last confirmed data with an explicit error. Account/path/offset replacement hides the preceding owner's data and discards late answers. A separate owner-scoped “Currently listening” row shows actual active/paused native output immediately, without adding a personal event or inventing completion/duration; the confirmed list still follows Aède's publication contract.
+Visible history performs bounded serialized two-second GETs with no resource-loading/Suspense transition after the initial answer. Confirmed rows retain object identity and resolved names while unchanged; inserted visits reuse existing rows. A failed refresh retains the last confirmed data with an explicit error. Account/path/offset replacement hides the preceding owner's data and discards late answers. A separate owner-scoped row shows actual active/paused native output immediately, labelled “Currently listening” while it plays and “Paused” while it is paused. The same rule covers library tracks, radio, podcasts and videos, and selecting a paused title resumes it. The row appears without adding a personal event or inventing completion/duration; the confirmed list still follows Aède's publication contract.
 
 The shared StickyHeader contains shell rails/toolbars and measures their height for subordinate selection headers. Tracks keeps page size/count/paging together; rated/favourite/tag selections, label filters and opened collection headings retain their place while results scroll. Input and editorial content remain selectable, while button/tab/navigation chrome does not.
 
@@ -572,3 +572,7 @@ The WebAssembly adapter uses a fixed float64 interleaved buffer and the same flo
 ## Output listening profiles and native IR import
 
 See [output profiles](output-profiles.md) for machine/account associations using the shared Aède preset library, explicit endpoint volume control and the WAV/FLAC convolution picker. These optional native capabilities require a matching host; they do not change ordinary source PCM, DoP framing or the software listening slider.
+
+## Native macOS menu bar
+
+`interface_language` also replaces the macOS menu bar with English or French texts, without a restart. The “Phémios” title is never translated. Undo, Copy, Minimize, Quit and the other standard actions remain macOS predefined items, so their behavior and shortcuts do not depend on the language.

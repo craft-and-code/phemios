@@ -330,7 +330,7 @@ impl Client {
         current: impl Fn() -> Result<(), String>,
     ) -> Result<Vec<u8>, String> {
         if !reference.starts_with("track:") || reference.len() > 4096 {
-            return Err("Référence de spectre invalide.".into());
+            return Err("Référence de spectrogramme invalide.".into());
         }
         self.read_artwork(reference, "spectrum", None, &current)
     }

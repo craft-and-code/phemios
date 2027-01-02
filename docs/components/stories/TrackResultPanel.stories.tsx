@@ -8,7 +8,7 @@ import { Icon } from "../../../src/components/Icon";
 const meta = {
   title: "Data/TrackResultPanel",
   component: TrackResultPanel,
-  args: { title: "Spectre", children: undefined },
+  args: { title: "Spectrogramme", children: undefined },
 } satisfies Meta<typeof TrackResultPanel>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -39,10 +39,10 @@ export const AnalysisAndSpectrum: Story = {
         />
       </TrackResultPanel>
       <TrackResultPanel
-        title="Spectre"
+        title="Spectrogramme"
         framed
         actions={
-          <button class="icon-button quiet" aria-label="Télécharger le spectre">
+          <button class="icon-button quiet" aria-label="Télécharger le spectrogramme">
             <Icon name="download" />
           </button>
         }
@@ -68,7 +68,7 @@ export const AnalysisAndSpectrum: Story = {
     const image = canvas.getByRole("img", { name: "Fictional spectrum" }),
       frame = image.closest(".track-result-panel")!;
     const spectrumHeading = canvas
-      .getByText("Spectre", { exact: true })
+      .getByText("Spectrogramme", { exact: true })
       .closest(".analysis-result-heading")!;
     expect(Math.round(analysis.getBoundingClientRect().top)).toBe(
       Math.round(frame.getBoundingClientRect().top),
@@ -80,7 +80,7 @@ export const AnalysisAndSpectrum: Story = {
     ).toBe(16);
     expect(parseFloat(getComputedStyle(frame).borderTopWidth)).toBe(1);
     expect(
-      within(frame as HTMLElement).getByRole("button", { name: "Télécharger le spectre" }),
+      within(frame as HTMLElement).getByRole("button", { name: "Télécharger le spectrogramme" }),
     ).toBeVisible();
   },
 };

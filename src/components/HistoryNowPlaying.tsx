@@ -1,10 +1,11 @@
 import { Show } from "solid-js";
 import { t } from "../i18n";
+import { historyCardLabel } from "../library/history-current";
 import type { PlayableSelection } from "../library/playback-selection";
 import { Icon } from "./Icon";
 import { HistoryMetadataLink } from "./HistoryMetadataLink";
 
-/** Current listening stays above the history pages, with only the current timed verse. */
+/** Current or paused listening stays above the history pages, with only the current timed verse. */
 export function HistoryNowPlaying(props: {
   item: { title: string; artist?: string | undefined; album?: PlayableSelection["album"] };
   context?: string | undefined;
@@ -20,7 +21,7 @@ export function HistoryNowPlaying(props: {
         name={props.paused ? "pause" : props.kind === "video" ? "volume" : (props.kind ?? "volume")}
       />
       <div class="history-current-info">
-        <small>{t("Écoute en cours")}</small>
+        <small>{historyCardLabel(props.paused)}</small>
         <button
           class="history-title"
           type="button"

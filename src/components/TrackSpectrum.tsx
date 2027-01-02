@@ -20,7 +20,7 @@ export function TrackSpectrum(props: {
     <Show when={props.visible}>
       <TrackResultPanel
         id={`${props.id}-spectrum`}
-        title={t("Spectre")}
+        title={t("Spectrogramme")}
         framed
         actions={<SpectrumDownload reference={props.track.reference} />}
       >
@@ -28,12 +28,12 @@ export function TrackSpectrum(props: {
           when={library.image(props.track.reference, "spectrum")}
           fallback={
             <Show when={!library.imageError(props.track.reference, "spectrum")}>
-              <PageLoader inline label={t("Chargement du spectre…")} />
+              <PageLoader inline label={t("Chargement du spectrogramme…")} />
             </Show>
           }
         >
           {(url) => (
-            <img class="spectrum" src={url()} alt={t("Spectre de {0}", props.track.title)} />
+            <img class="spectrum" src={url()} alt={t("Spectrogramme de {0}", props.track.title)} />
           )}
         </Show>
         <Show when={library.imageError(props.track.reference, "spectrum")}>

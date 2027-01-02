@@ -139,8 +139,8 @@ export function TrackResults(props: {
               <Show when={props.track.spectrum_available}>
                 <button
                   class="icon-button quiet"
-                  title={t("Afficher ou masquer le spectre")}
-                  aria-label={t("Spectre de {0}", props.track.title)}
+                  title={t("Afficher ou masquer le spectrogramme")}
+                  aria-label={t("Spectrogramme de {0}", props.track.title)}
                   aria-expanded={spectrum()}
                   aria-controls={`${id}-spectrum`}
                   aria-pressed={spectrum()}

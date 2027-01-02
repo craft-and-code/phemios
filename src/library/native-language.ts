@@ -1,7 +1,7 @@
 import { createEffect, createSignal } from "solid-js";
 import { locale, type Language } from "../i18n";
 
-/** Keep system dialog titles in the interface language; an older host is never called. */
+/** Keep system menus and dialogs in the interface language; an older host is never called. */
 export function followNativeLanguage(host: {
   supported: () => Promise<boolean>;
   publish: (language: Language) => Promise<void>;

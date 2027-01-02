@@ -87,7 +87,7 @@ export const ScrollingHeaders: Story = {
                     "Manquantes",
                     "Périmées",
                     "Échecs",
-                    "Spectres",
+                    "Spectrogrammes",
                     "MD5 / CRC",
                     "Actions",
                   ]}

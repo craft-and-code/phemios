@@ -12,7 +12,9 @@ export function AccountNotice(props: { administrator?: boolean; connected?: bool
       <p class="notice account-notice">
         {!connected()
           ? t("Connectez-vous pour accéder aux données de votre compte.")
-          : t("Un compte administrateur est nécessaire pour lancer les analyses et les spectres.")}
+          : t(
+              "Un compte administrateur est nécessaire pour lancer les analyses et les spectrogrammes.",
+            )}
       </p>
     </Show>
   );

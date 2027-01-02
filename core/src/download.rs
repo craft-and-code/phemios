@@ -149,17 +149,17 @@ pub fn publish_spectrum(folder: &Path, reference: &str, bytes: &[u8]) -> Result<
             .strip_prefix("track:")
             .is_some_and(|s| !s.is_empty())
     {
-        return Err("Référence de spectre invalide.".into());
+        return Err("Référence de spectrogramme invalide.".into());
     }
     if bytes.len() > 8 * 1024 * 1024 {
-        return Err("Spectre trop volumineux.".into());
+        return Err("Spectrogramme trop volumineux.".into());
     }
     let extension = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         "png"
     } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
         "jpg"
     } else {
-        return Err("Format de spectre invalide.".into());
+        return Err("Format de spectrogramme invalide.".into());
     };
     let mut hash = std::collections::hash_map::DefaultHasher::new();
     reference.hash(&mut hash);

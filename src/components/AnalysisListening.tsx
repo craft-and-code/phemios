@@ -69,7 +69,7 @@ function SpectrumPreview(props: { reference: string }) {
   return (
     <Show
       when={!image.loading}
-      fallback={<PageLoader inline label={t("Chargement du spectre…")} />}
+      fallback={<PageLoader inline label={t("Chargement du spectrogramme…")} />}
     >
       <Show
         when={image()?.url}

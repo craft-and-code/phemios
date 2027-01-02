@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { createSignal } from "solid-js";
+import { changeLanguage } from "../../../src/i18n";
 import { HistoryNowPlaying } from "../../../src/components/HistoryNowPlaying";
 import { HistoryExternalRow } from "../../../src/components/HistoryExternalRow";
 import { PlaybackPodcast } from "../../../src/components/PlaybackPodcast";
@@ -149,10 +150,17 @@ export const Listening: StoryObj<typeof meta> = {
     await waitFor(() =>
       expect(bars().map((bar) => bar.getBoundingClientRect().height)).toEqual([2, 2, 2, 2]),
     );
+    expect(current.getByText("En pause")).toBeVisible();
+    expect(current.queryByText("Écoute en cours")).toBeNull();
+    changeLanguage("en");
+    await waitFor(() => expect(current.getByText("Paused")).toBeVisible());
+    changeLanguage("fr");
     await userEvent.click(current.getByRole("button", { name: episode.title }));
     await waitFor(() =>
       expect(station.getByRole("button", { name: "Mettre en pause" })).toBeVisible(),
     );
+    expect(current.getByText("Écoute en cours")).toBeVisible();
+    expect(current.queryByText("En pause")).toBeNull();
 
     await userEvent.click(open);
     expect(open).toHaveAttribute("aria-current", "page");

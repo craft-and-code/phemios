@@ -194,7 +194,7 @@ export function AnalysisPage(props: { query: string }) {
                                   ["missing", "Manquantes"],
                                   ["stale", "Périmées"],
                                   ["failed", "Échecs"],
-                                  ["spectra", "Spectres"],
+                                  ["spectra", "Spectrogrammes"],
                                   ["integrity", "MD5 / CRC"],
                                 ] as const
                               }

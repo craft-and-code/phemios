@@ -1097,7 +1097,7 @@ export async function listenForMediaKeys(callback: (action: MediaKey) => void): 
 export const publishMediaKeys = (title: string | null, playing: boolean, canResume = false) =>
   nativeCall<void>("media_keys_update", { title, playing, canResume });
 
-/** System dialog titles follow the interface language while running. */
+/** System menus and dialog titles follow the interface language while running. */
 export const nativeLanguageSupported = async () =>
   (await getRuntimeInfo()).capabilities?.includes("interface_language_v1") === true;
 export const publishNativeLanguage = (language: Language) =>
